@@ -1,0 +1,38 @@
+name: Week 1 frontend
+
+on:
+  push:
+    branches: [main, 'feature/**', 'task/**']
+    paths:
+      - 'week-01-frontend/**'
+      - '.github/workflows/week-01-frontend.yml'
+  pull_request:
+    paths:
+      - 'week-01-frontend/**'
+      - '.github/workflows/week-01-frontend.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: week-01-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: week-01-frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
