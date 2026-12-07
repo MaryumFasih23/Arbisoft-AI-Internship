@@ -6,10 +6,17 @@ interface Props {
   onSubmit: (input: TaskInput) => void
 }
 
-const initialValues = { title: '', description: '', priority: 'medium' as Priority, dueDate: '' }
+interface FormValues {
+  title: string
+  description: string
+  priority: Priority
+  dueDate: string
+}
+
+const initialValues: FormValues = { title: '', description: '', priority: 'medium', dueDate: '' }
 
 // Converts raw form values into task input.
-function toInput(values: typeof initialValues): TaskInput {
+function toInput(values: FormValues): TaskInput {
   return {
     title: values.title.trim(),
     description: values.description.trim(),
@@ -30,7 +37,8 @@ function TaskForm({ onSubmit }: Props) {
   function handleChange(
     event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ) {
-    setValues({ ...values, [event.target.name]: event.target.value })
+    const { name, value } = event.target
+    setValues((current) => ({ ...current, [name]: value }))
   }
 
   // Submits the task if the form is valid, otherwise focuses the first invalid field.
