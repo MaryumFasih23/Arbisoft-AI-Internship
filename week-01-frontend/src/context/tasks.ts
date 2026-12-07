@@ -1,8 +1,13 @@
 import { createContext, useContext } from 'react'
 import type { Task, TaskInput } from '../types'
 
+export type Status = 'loading' | 'success' | 'error'
+
 interface TaskContextValue {
   tasks: Task[]
+  status: Status
+  error: string | null
+  retry: () => void
   addTask: (input: TaskInput) => void
   toggleTask: (id: string) => void
   deleteTask: (id: string) => void
