@@ -6,9 +6,9 @@ function Layout() {
     <>
       <header className="header">
         <div className="container header-inner">
-          <NavLink to="/" className="brand">
+          <Link to="/" className="brand">
             TaskFlow
-          </NavLink>
+          </Link>
           <nav aria-label="Main">
             <NavLink to="/" end>
               Dashboard
