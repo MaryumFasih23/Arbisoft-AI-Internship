@@ -20,7 +20,7 @@ describe('TaskItem', () => {
     expect(screen.getByRole('heading', { name: 'Review pull request' })).toBeInTheDocument()
     expect(screen.getByText('Check the routing changes')).toBeInTheDocument()
     expect(screen.getByText('high')).toBeInTheDocument()
-    expect(screen.getByText('Due 2030-05-01')).toBeInTheDocument()
+    expect(screen.getByText(/^Due /)).toHaveAttribute('datetime', '2030-05-01')
     expect(screen.getByRole('checkbox')).not.toBeChecked()
   })
 

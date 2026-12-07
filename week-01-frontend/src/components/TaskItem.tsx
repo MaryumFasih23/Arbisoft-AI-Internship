@@ -6,6 +6,11 @@ interface Props {
   onDelete: (id: string) => void
 }
 
+// Formats a YYYY-MM-DD date for display.
+function formatDate(date: string) {
+  return new Date(date).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
+}
+
 // Shows a single task with its actions.
 function TaskItem({ task, onToggle, onDelete }: Props) {
   return (
@@ -21,7 +26,7 @@ function TaskItem({ task, onToggle, onDelete }: Props) {
         {task.description && <p>{task.description}</p>}
         <div className="task-meta">
           <span className={`badge ${task.priority}`}>{task.priority}</span>
-          {task.dueDate && <time dateTime={task.dueDate}>Due {task.dueDate}</time>}
+          {task.dueDate && <time dateTime={task.dueDate}>Due {formatDate(task.dueDate)}</time>}
         </div>
       </div>
       <button
