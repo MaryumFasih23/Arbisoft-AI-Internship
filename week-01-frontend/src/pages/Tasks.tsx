@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router'
+import LoadStatus from '../components/LoadStatus'
 import TaskItem from '../components/TaskItem'
 import { useTasks } from '../context/tasks'
 
@@ -7,10 +8,10 @@ type Filter = (typeof filters)[number]
 
 // Lists tasks with a status filter.
 function Tasks() {
-  const { tasks, toggleTask, deleteTask } = useTasks()
+  const { tasks, status, toggleTask, deleteTask } = useTasks()
   const [params, setParams] = useSearchParams()
-  const status = params.get('status')
-  const filter: Filter = filters.find((f) => f === status) ?? 'all'
+  const selected = params.get('status')
+  const filter: Filter = filters.find((f) => f === selected) ?? 'all'
 
   const visible =
     filter === 'all' ? tasks : tasks.filter((task) => task.completed === (filter === 'completed'))
@@ -37,7 +38,9 @@ function Tasks() {
         ))}
       </div>
 
-      {visible.length === 0 ? (
+      <LoadStatus />
+
+      {status === 'loading' ? null : visible.length === 0 ? (
         <p className="empty">No {filter === 'all' ? '' : `${filter} `}tasks.</p>
       ) : (
         <ul className="task-list">

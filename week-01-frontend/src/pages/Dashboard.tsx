@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import LoadStatus from '../components/LoadStatus'
 import { useTasks } from '../context/tasks'
 
 // Shows task totals derived from the shared list.
@@ -20,6 +21,7 @@ function Dashboard() {
           New task
         </Link>
       </div>
+      <LoadStatus />
       <dl className="stats">
         {stats.map((stat) => (
           <div key={stat.label} className="stat">
