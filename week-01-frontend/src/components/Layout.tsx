@@ -23,6 +23,10 @@ function Layout() {
       <main className="container">
         <Outlet />
       </main>
+      <footer className="container footer">
+        Sample tasks come from the JSONPlaceholder mock API. Changes are kept in memory and reset
+        when the page reloads.
+      </footer>
     </>
   )
 }
