@@ -5,10 +5,12 @@ import { describe, expect, it, vi } from 'vitest'
 import App from './App'
 import TaskProvider from './context/TaskProvider'
 
-const todos = [
-  { userId: 1, id: 1, title: 'Buy groceries', completed: false },
-  { userId: 1, id: 2, title: 'Pay rent', completed: true },
-]
+const todos = {
+  todos: [
+    { id: 1, todo: 'Buy groceries', completed: false, userId: 1 },
+    { id: 2, todo: 'Pay rent', completed: true, userId: 1 },
+  ],
+}
 
 // Mocks fetch with the given responses, in order.
 function mockFetch(...responses: Response[]) {
@@ -56,7 +58,7 @@ describe('App', () => {
   })
 
   it('shows an empty state when there are no tasks', async () => {
-    mockFetch(Response.json([]))
+    mockFetch(Response.json({ todos: [] }))
     renderApp('/tasks')
 
     expect(await screen.findByText('No tasks.')).toBeInTheDocument()
@@ -84,7 +86,7 @@ describe('App', () => {
   })
 
   it('shows a fallback page for unknown routes', () => {
-    mockFetch(Response.json([]))
+    mockFetch(Response.json({ todos: [] }))
     renderApp('/missing')
 
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()

@@ -8,7 +8,7 @@ A small task manager built for Week 1 of the Arbisoft AI Internship. It is a sin
 - Task list with an All / Pending / Completed filter kept in the URL (`/tasks?status=pending`)
 - Mark tasks as completed and delete them
 - Task form with title, description, priority and an optional due date, validated on the client
-- Initial tasks loaded from the JSONPlaceholder API, with loading, error (with retry) and empty states
+- Initial tasks loaded from the DummyJSON API, with loading, error (with retry) and empty states
 - Shared layout, navigation and a 404 page for unknown routes
 - Keyboard-friendly, labelled form fields with errors announced to screen readers
 
@@ -82,8 +82,8 @@ GitHub Actions runs lint, the format check, the tests and the build on every pus
 
 ## Limitations
 
-- JSONPlaceholder is a mock API and does not save anything. Created, completed and deleted tasks live in memory and are lost on reload.
-- Only the first 10 todos are fetched. JSONPlaceholder todos have no description, priority or due date, so they get an empty description and medium priority.
+- DummyJSON is a mock API and does not save anything. Created, completed and deleted tasks live in memory and are lost on reload.
+- Only the first 10 todos are fetched. They have no description, priority or due date, so they get an empty description and medium priority.
 - No editing of existing tasks, no authentication and no persistence.
 
 ## Backend integration
