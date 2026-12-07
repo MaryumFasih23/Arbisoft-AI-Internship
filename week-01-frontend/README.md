@@ -42,7 +42,7 @@ src/
   main.tsx                Entry point
 ```
 
-Tests sit next to the code they cover (`*.test.tsx`).
+Tests sit next to the code they cover (`*.test.ts(x)`). `csv-reporter.ts` in the project root writes the CSV test report.
 
 ## Getting started
 
@@ -76,7 +76,9 @@ Then open http://localhost:5173.
 npm test
 ```
 
-The tests cover form validation and submission, rendering and actions of a single task, and the full app with a mocked `fetch`: loading and filtering tasks, a failed request with retry, the empty state, the 404 page, and creating, completing and deleting a task while the dashboard counts stay in sync.
+There are 17 tests. They cover the validation rules and their limits, the API request and its error handling, form validation and submission, rendering and actions of a single task, and the full app with a mocked `fetch`: loading and filtering tasks, a failed request with retry, the empty state, the 404 page, and creating, completing and deleting a task while the dashboard counts stay in sync.
+
+`npm run test:report` also writes the results to `test-results/results.csv` (file, test name, status and duration), which opens in Excel or Google Sheets.
 
 GitHub Actions runs lint, the format check, the tests and the build on every push and pull request that touches this folder.
 
