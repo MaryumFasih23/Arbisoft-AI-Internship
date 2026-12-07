@@ -1,4 +1,6 @@
-export type Priority = 'low' | 'medium' | 'high'
+export const priorities = ['low', 'medium', 'high'] as const
+
+export type Priority = (typeof priorities)[number]
 
 export interface Task {
   id: string
