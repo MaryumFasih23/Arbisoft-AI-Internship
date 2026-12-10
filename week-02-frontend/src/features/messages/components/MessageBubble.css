@@ -21,3 +21,15 @@
   color: var(--ink-faint);
   font-size: 0.72rem;
 }
+
+.message--own {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.message--own .message__bubble {
+  border-color: transparent;
+  border-radius: 18px 18px 6px;
+  background: var(--accent);
+  color: #fff;
+}
