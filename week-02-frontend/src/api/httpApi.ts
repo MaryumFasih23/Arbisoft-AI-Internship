@@ -15,7 +15,7 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   }
 
   if (!response.ok) {
-    throw new Error(`The server responded with ${response.status} ${response.statusText}.`.trim())
+    throw new Error(`The server responded with status ${response.status}.`)
   }
   return response.json() as Promise<T>
 }
