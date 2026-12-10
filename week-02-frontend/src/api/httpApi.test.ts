@@ -79,6 +79,12 @@ describe('httpApi', () => {
     await expect(api.getMessages()).rejects.toThrow('The server responded with status 500.')
   })
 
+  it('explains a 404 as a message that no longer exists', async () => {
+    mockFetch({ error: 'Not Found' }, 404)
+
+    await expect(api.deleteMessage('gone')).rejects.toThrow('This message no longer exists.')
+  })
+
   it('rejects with a friendly message when the server cannot be reached', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
 

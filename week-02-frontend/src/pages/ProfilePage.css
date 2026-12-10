@@ -39,6 +39,12 @@
   list-style: none;
 }
 
+.profiles__demo {
+  margin: 48px 0 0;
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+}
+
 .profile {
   display: flex;
   flex-direction: column;
@@ -70,6 +76,12 @@
 }
 
 @media (max-width: 420px) {
+  .profiles__demo {
+    margin: 48px 0 0;
+    color: var(--ink-faint);
+    font-size: 0.8rem;
+  }
+
   .profile {
     width: 140px;
     padding: 20px 12px 16px;

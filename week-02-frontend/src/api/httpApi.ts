@@ -16,6 +16,9 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
     })
   }
 
+  if (response.status === 404) {
+    throw new Error('This message no longer exists.')
+  }
   if (!response.ok) {
     throw new Error(`The server responded with status ${response.status}.`)
   }

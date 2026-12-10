@@ -54,6 +54,7 @@ function ChatPage() {
 
   return (
     <main className="chat">
+      <title>{`${partner.name} · Messenger`}</title>
       <header className="chat__header">
         <Link className="chat__back" to="/" aria-label="Switch profile">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
