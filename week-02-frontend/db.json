@@ -1,0 +1,29 @@
+{
+  "users": [
+    { "id": "maryum", "name": "Maryum", "avatar": "avatars/maryum.svg" },
+    { "id": "ayesha", "name": "Ayesha", "avatar": "avatars/ayesha.svg" }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "senderId": "ayesha",
+      "receiverId": "maryum",
+      "content": "Hey Maryum! Did you finish the Redux reading?",
+      "createdAt": "2026-12-09T09:12:00.000Z"
+    },
+    {
+      "id": "m2",
+      "senderId": "maryum",
+      "receiverId": "ayesha",
+      "content": "Almost. The part about reducers being pure functions finally clicked.",
+      "createdAt": "2026-12-09T09:14:00.000Z"
+    },
+    {
+      "id": "m3",
+      "senderId": "ayesha",
+      "receiverId": "maryum",
+      "content": "Same here. Want to pair on the messenger task later?",
+      "createdAt": "2026-12-09T09:15:30.000Z"
+    }
+  ]
+}
