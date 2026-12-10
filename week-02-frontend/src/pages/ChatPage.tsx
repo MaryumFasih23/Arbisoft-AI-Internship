@@ -62,9 +62,7 @@ function ChatPage() {
         </div>
       </header>
 
-      <section className="chat__messages">
-        <MessageList currentUser={currentUser} partner={partner} />
-      </section>
+      <MessageList currentUser={currentUser} partner={partner} />
     </main>
   )
 }

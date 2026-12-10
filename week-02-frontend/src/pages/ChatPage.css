@@ -52,13 +52,6 @@
   font-size: 0.8rem;
 }
 
-.chat__messages {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  overflow-y: auto;
-}
-
 @media (min-width: 761px) {
   .chat {
     border-inline: 1px solid var(--line);

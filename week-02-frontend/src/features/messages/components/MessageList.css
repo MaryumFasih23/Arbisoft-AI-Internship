@@ -1,10 +1,27 @@
 .message-list {
   display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.message-list__items {
+  display: flex;
   flex-direction: column;
   gap: 10px;
   margin: 0;
   padding: 20px 20px 8px;
   list-style: none;
+}
+
+.message-list__day {
+  align-self: center;
+  margin: 8px 0 4px;
+  color: var(--ink-faint);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
 }
 
 .message-list__empty {
