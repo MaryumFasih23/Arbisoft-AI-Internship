@@ -71,10 +71,11 @@ interface MessageRowProps {
   senderName: string
 }
 
-// Adds a day divider before the first message of each day.
+// Adds a day divider before each new day and groups back-to-back messages from one sender.
 function MessageRow({ message, previous, isOwn, senderName }: MessageRowProps) {
   const day = formatDay(message.createdAt)
   const showDay = !previous || formatDay(previous.createdAt) !== day
+  const isGrouped = !showDay && previous?.senderId === message.senderId
 
   return (
     <>
@@ -83,7 +84,12 @@ function MessageRow({ message, previous, isOwn, senderName }: MessageRowProps) {
           {day}
         </li>
       )}
-      <MessageBubble message={message} isOwn={isOwn} senderName={senderName} />
+      <MessageBubble
+        message={message}
+        isOwn={isOwn}
+        isGrouped={isGrouped}
+        senderName={senderName}
+      />
     </>
   )
 }

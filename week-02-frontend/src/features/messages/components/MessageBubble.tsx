@@ -9,13 +9,14 @@ import './MessageBubble.css'
 interface MessageBubbleProps {
   message: Message
   isOwn: boolean
+  isGrouped: boolean
   senderName: string
 }
 
 type Mode = 'view' | 'edit' | 'confirm-delete'
 
 // Renders one message, aligned right when the current user sent it, with edit and delete for own messages.
-function MessageBubble({ message, isOwn, senderName }: MessageBubbleProps) {
+function MessageBubble({ message, isOwn, isGrouped, senderName }: MessageBubbleProps) {
   const dispatch = useAppDispatch()
   const [mode, setMode] = useState<Mode>('view')
   const [isDeleting, setIsDeleting] = useState(false)
@@ -30,16 +31,20 @@ function MessageBubble({ message, isOwn, senderName }: MessageBubbleProps) {
     }
   }
 
+  const className = ['message', isOwn && 'message--own', isGrouped && 'message--grouped']
+    .filter(Boolean)
+    .join(' ')
+
   if (mode === 'edit') {
     return (
-      <li className="message message--own">
+      <li className={className}>
         <MessageEditor message={message} onClose={() => setMode('view')} />
       </li>
     )
   }
 
   return (
-    <li className={isOwn ? 'message message--own' : 'message'}>
+    <li className={className}>
       <div className="message__row">
         {isOwn && mode === 'view' && (
           <div className="message__actions">

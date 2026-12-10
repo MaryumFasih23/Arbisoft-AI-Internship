@@ -31,6 +31,10 @@
   font-size: 0.72rem;
 }
 
+.message--grouped {
+  margin-top: -6px;
+}
+
 .message--own {
   align-self: flex-end;
   align-items: flex-end;
