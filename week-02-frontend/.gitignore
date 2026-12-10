@@ -4,3 +4,4 @@ coverage
 *.local
 *.log
 .DS_Store
+!.env.development
