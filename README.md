@@ -23,5 +23,5 @@ This repository documents my assignments and technical work throughout the Arbis
 | Week | Focus | Status |
 |---|---|---|
 | 1 | Frontend Fundamentals | In Progress |
-| 2 | Backend, REST, CRUD and ORM | Pending |
+| 2 | Frontend state and REST ([Messenger](week-02-frontend)) | In Review |
 | 3 | Authentication, Testing and Integration | Pending |

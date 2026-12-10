@@ -37,7 +37,7 @@ npm install
 # Terminal 1: mock REST API on http://localhost:3001
 npm run server
 
-# Terminal 2: app on http://localhost:5173
+# Terminal 2: app on http://localhost:5173 (or the next free port)
 npm run dev
 ```
 
