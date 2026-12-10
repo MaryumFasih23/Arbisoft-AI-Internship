@@ -11,7 +11,9 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
     })
   } catch (error) {
     if (options.signal?.aborted) throw error
-    throw new Error('Could not reach the server. Check your connection and try again.')
+    throw new Error('Could not reach the server. Check your connection and try again.', {
+      cause: error,
+    })
   }
 
   if (!response.ok) {
