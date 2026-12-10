@@ -2,10 +2,8 @@ import { useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { useAppDispatch } from '../../../store/hooks'
 import type { User } from '../../../types'
-import { sendMessage } from '../messagesSlice'
+import { MAX_MESSAGE_LENGTH, sendMessage } from '../messagesSlice'
 import './MessageComposer.css'
-
-export const MAX_MESSAGE_LENGTH = 1000
 
 interface MessageComposerProps {
   currentUser: User
