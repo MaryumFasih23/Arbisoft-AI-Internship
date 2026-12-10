@@ -2,10 +2,19 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  max-width: min(78%, 520px);
+  max-width: min(80%, 540px);
+  animation: message-in 0.18s ease-out;
+}
+
+.message__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .message__bubble {
+  min-width: 0;
   padding: 9px 14px;
   border: 1px solid var(--line);
   border-radius: 18px 18px 18px 6px;
@@ -32,4 +41,103 @@
   border-radius: 18px 18px 6px;
   background: var(--accent);
   color: #fff;
+}
+
+.message__actions {
+  display: flex;
+  gap: 2px;
+  transition: opacity 0.15s;
+}
+
+.message__action {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-faint);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.message__action:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  .message__actions {
+    opacity: 0;
+  }
+
+  .message:hover .message__actions,
+  .message:focus-within .message__actions {
+    opacity: 1;
+  }
+}
+
+.message__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
+.message__confirm span {
+  margin-right: 4px;
+}
+
+.message__confirm .button {
+  padding: 5px 12px;
+  font-size: 0.8rem;
+}
+
+.message-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100vw - 72px, 440px);
+}
+
+.message-editor__input {
+  min-height: 64px;
+  max-height: 200px;
+  padding: 10px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  background: var(--surface);
+  font-size: 0.95rem;
+  line-height: 1.45;
+  resize: none;
+  field-sizing: content;
+}
+
+.message-editor__input:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.message-editor__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.message-editor__actions .button {
+  padding: 6px 14px;
+  font-size: 0.82rem;
+}
+
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }

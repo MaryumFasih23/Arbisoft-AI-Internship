@@ -4,6 +4,8 @@ import type { LoadStatus } from '../../store/status'
 import type { RootState } from '../../store/store'
 import type { Message } from '../../types'
 
+export const MAX_MESSAGE_LENGTH = 1000
+
 const messagesAdapter = createEntityAdapter<Message>({
   sortComparer: (a, b) => a.createdAt.localeCompare(b.createdAt),
 })
