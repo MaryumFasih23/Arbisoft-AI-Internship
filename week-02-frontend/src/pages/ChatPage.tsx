@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router'
 import Avatar from '../components/Avatar'
 import ErrorState from '../components/ErrorState'
 import Loader from '../components/Loader'
+import MessageComposer from '../features/messages/components/MessageComposer'
 import MessageList from '../features/messages/components/MessageList'
 import { fetchMessages } from '../features/messages/messagesSlice'
 import {
@@ -63,6 +64,7 @@ function ChatPage() {
       </header>
 
       <MessageList currentUser={currentUser} partner={partner} />
+      <MessageComposer currentUser={currentUser} partner={partner} />
     </main>
   )
 }
