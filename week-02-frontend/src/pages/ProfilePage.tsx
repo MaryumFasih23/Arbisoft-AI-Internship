@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { isDemoMode } from '../api'
 import Avatar from '../components/Avatar'
 import ErrorState from '../components/ErrorState'
 import Loader from '../components/Loader'
@@ -20,6 +21,7 @@ function ProfilePage() {
 
   return (
     <main className="profiles">
+      <title>Messenger</title>
       <p className="profiles__brand">Messenger</p>
       <h1 className="profiles__title">Who’s chatting?</h1>
       <p className="profiles__subtitle">Choose a profile to open the conversation.</p>
@@ -39,6 +41,10 @@ function ProfilePage() {
             </li>
           ))}
         </ul>
+      )}
+
+      {isDemoMode && (
+        <p className="profiles__demo">Demo mode: messages are saved in this browser only.</p>
       )}
     </main>
   )
