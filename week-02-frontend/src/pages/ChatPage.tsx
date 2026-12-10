@@ -3,9 +3,10 @@ import { Link, Navigate, useParams } from 'react-router'
 import Avatar from '../components/Avatar'
 import ErrorState from '../components/ErrorState'
 import Loader from '../components/Loader'
+import ActionErrorBanner from '../features/messages/components/ActionErrorBanner'
 import MessageComposer from '../features/messages/components/MessageComposer'
 import MessageList from '../features/messages/components/MessageList'
-import { fetchMessages } from '../features/messages/messagesSlice'
+import { actionErrorDismissed, fetchMessages } from '../features/messages/messagesSlice'
 import {
   fetchUsers,
   selectPartnerOf,
@@ -27,7 +28,10 @@ function ChatPage() {
 
   useEffect(() => {
     const request = dispatch(fetchMessages())
-    return () => request.abort()
+    return () => {
+      request.abort()
+      dispatch(actionErrorDismissed())
+    }
   }, [dispatch])
 
   if (usersStatus === 'failed' && usersError) {
@@ -63,6 +67,7 @@ function ChatPage() {
         </div>
       </header>
 
+      <ActionErrorBanner />
       <MessageList currentUser={currentUser} partner={partner} />
       <MessageComposer currentUser={currentUser} partner={partner} />
     </main>
