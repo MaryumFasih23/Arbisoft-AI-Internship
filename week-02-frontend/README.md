@@ -105,7 +105,14 @@ npm run test:report   # writes test-results/results.csv
 
 ## Deployment
 
-The app is ready for GitHub Pages but not deployed yet. `base: './'` in `vite.config.ts` makes asset paths relative, and hash routing (`/#/chat/maryum`) means refreshing any page still loads `index.html`. On Pages the app runs on the localStorage adapter. To use a hosted backend instead, build with `VITE_API_URL=https://your-api.example.com npm run build`.
+The app is deployed to GitHub Pages by `.github/workflows/deploy-week-02.yml` whenever `week-02-frontend` changes on `feature/messenger-app` (or when the workflow is run manually).
+
+Live demo: https://maryumfasih23.github.io/Arbisoft-AI-Internship/
+
+- `base: './'` in `vite.config.ts` makes asset paths relative, so the build works under the repository sub-path.
+- Hash routing (`/#/chat/maryum`) means refreshing any page still loads `index.html`.
+- Pages cannot run JSON Server, so the deployed app uses the localStorage adapter: each visitor's messages are saved in their own browser.
+- To use a hosted backend instead, set `VITE_API_URL` for the build step.
 
 ## Known limitations
 
