@@ -1,0 +1,7 @@
+.avatar {
+  display: block;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--line);
+  box-shadow: 0 0 0 1px rgb(29 36 51 / 6%);
+}
