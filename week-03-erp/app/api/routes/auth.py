@@ -4,9 +4,9 @@ from typing import Any
 
 from fastapi import APIRouter, Request, status
 
-from app.api.deps import AuthServiceDep
+from app.api.deps import AuthServiceDep, CurrentPrincipal
 from app.models.auth_session import USER_AGENT_MAX_LENGTH
-from app.schemas.auth import LoginRequest, TokenResponse
+from app.schemas.auth import CurrentUserResponse, LoginRequest, TokenResponse
 from app.services.auth import ClientInfo, TokenPair
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -48,3 +48,14 @@ async def login(payload: LoginRequest, request: Request, auth: AuthServiceDep) -
     """Exchange email and password for an access token and a refresh token."""
     tokens = await auth.login(payload.email, payload.password, _client_info(request))
     return _token_response(tokens)
+
+
+@router.get("/me", response_model=CurrentUserResponse, responses=_UNAUTHORIZED)
+async def read_current_user(principal: CurrentPrincipal) -> CurrentUserResponse:
+    """Return the authenticated user with their current role."""
+    return CurrentUserResponse(
+        id=principal.user_id,
+        email=principal.email,
+        full_name=principal.full_name,
+        role=principal.role,
+    )

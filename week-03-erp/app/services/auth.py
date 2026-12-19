@@ -7,11 +7,12 @@ from ipaddress import IPv4Address, IPv6Address
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.exceptions import InvalidCredentialsError
+from app.core.exceptions import InvalidCredentialsError, InvalidTokenError
 from app.core.passwords import PasswordHasher
-from app.core.tokens import TokenCodec
+from app.core.tokens import TokenCodec, TokenType
 from app.repositories import sessions as sessions_repo
 from app.repositories import users as users_repo
+from app.repositories.sessions import Principal
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +84,20 @@ class AuthService:
             "login succeeded", extra={"user_id": str(candidate.id), "session_id": str(session_id)}
         )
         return self._issue_tokens(candidate.id, session_id, refresh_jti, now, expires_at)
+
+    async def authenticate(self, access_token: str) -> Principal:
+        """Resolve an access token to the caller, verifying the session is still live.
+
+        The database check (one indexed query) is what makes logout, session expiry,
+        deactivation and role changes effective immediately, not at token expiry.
+        """
+        claims = self._codec.decode(access_token, TokenType.ACCESS)
+        principal = await sessions_repo.get_principal(
+            self._session, session_id=claims.session_id, user_id=claims.user_id
+        )
+        if principal is None:
+            raise InvalidTokenError
+        return principal
 
     async def _register_failed_login(self, user_id: uuid.UUID) -> None:
         locked = await users_repo.record_failed_login(

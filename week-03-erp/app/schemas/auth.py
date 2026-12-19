@@ -1,8 +1,10 @@
+import uuid
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
 from app.core.tokens import MAX_TOKEN_LENGTH
+from app.models import RoleName
 
 # Upper bound protects the server from hashing arbitrarily large inputs (DoS).
 PASSWORD_MAX_LENGTH = 128
@@ -31,3 +33,10 @@ class RefreshRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     refresh_token: str = Field(min_length=1, max_length=MAX_TOKEN_LENGTH, repr=False)
+
+
+class CurrentUserResponse(BaseModel):
+    id: uuid.UUID
+    email: str
+    full_name: str
+    role: RoleName
