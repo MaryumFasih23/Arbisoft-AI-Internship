@@ -1,12 +1,20 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
+from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.passwords import PasswordHasher
 from app.models import AuthSession, Role, RoleName, User
 
 PLACEHOLDER_PASSWORD_HASH = "not-a-real-hash"
+DEFAULT_PASSWORD = "Correct-Horse-42!"
+LOGIN_URL = "/api/v1/auth/login"
+REFRESH_URL = "/api/v1/auth/refresh"
+ME_URL = "/api/v1/auth/me"
+LOGOUT_URL = "/api/v1/auth/logout"
+LOGOUT_ALL_URL = "/api/v1/auth/logout-all"
 
 
 async def role_id(session: AsyncSession, name: RoleName) -> int:
@@ -33,6 +41,20 @@ async def create_user(
     return user
 
 
+async def create_account(
+    session: AsyncSession,
+    hasher: PasswordHasher,
+    *,
+    role: RoleName = RoleName.STAFF,
+    password: str = DEFAULT_PASSWORD,
+    is_active: bool = True,
+) -> User:
+    """A user with a real password hash, able to log in through the API."""
+    return await create_user(
+        session, role=role, password_hash=await hasher.hash(password), is_active=is_active
+    )
+
+
 async def create_auth_session(session: AsyncSession, user: User) -> AuthSession:
     now = datetime.now(UTC)
     auth_session = AuthSession(
@@ -44,3 +66,16 @@ async def create_auth_session(session: AsyncSession, user: User) -> AuthSession:
     session.add(auth_session)
     await session.commit()
     return auth_session
+
+
+async def login(
+    client: AsyncClient, email: str, password: str = DEFAULT_PASSWORD
+) -> dict[str, str]:
+    response = await client.post(LOGIN_URL, json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
+    tokens: dict[str, str] = response.json()
+    return tokens
+
+
+def bearer(access_token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {access_token}"}
