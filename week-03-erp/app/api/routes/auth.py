@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request, status
 
 from app.api.deps import AuthServiceDep, CurrentPrincipal
 from app.models.auth_session import USER_AGENT_MAX_LENGTH
-from app.schemas.auth import CurrentUserResponse, LoginRequest, TokenResponse
+from app.schemas.auth import CurrentUserResponse, LoginRequest, RefreshRequest, TokenResponse
 from app.services.auth import ClientInfo, TokenPair
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -48,6 +48,21 @@ async def login(payload: LoginRequest, request: Request, auth: AuthServiceDep) -
     """Exchange email and password for an access token and a refresh token."""
     tokens = await auth.login(payload.email, payload.password, _client_info(request))
     return _token_response(tokens)
+
+
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    responses={
+        **_UNAUTHORIZED,
+        status.HTTP_409_CONFLICT: {
+            "description": "Token was just rotated by a concurrent request; use the newest token"
+        },
+    },
+)
+async def refresh(payload: RefreshRequest, auth: AuthServiceDep) -> TokenResponse:
+    """Rotate the refresh token. Sessions not refreshed within the idle timeout expire."""
+    return _token_response(await auth.refresh(payload.refresh_token))
 
 
 @router.get("/me", response_model=CurrentUserResponse, responses=_UNAUTHORIZED)

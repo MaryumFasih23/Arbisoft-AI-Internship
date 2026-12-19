@@ -3,13 +3,15 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from ipaddress import IPv4Address, IPv6Address
+from typing import NoReturn
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.exceptions import InvalidCredentialsError, InvalidTokenError
+from app.core.exceptions import InvalidCredentialsError, InvalidTokenError, RefreshConflictError
 from app.core.passwords import PasswordHasher
-from app.core.tokens import TokenCodec, TokenType
+from app.core.tokens import TokenClaims, TokenCodec, TokenType
+from app.models import SessionRevocationReason
 from app.repositories import sessions as sessions_repo
 from app.repositories import users as users_repo
 from app.repositories.sessions import Principal
@@ -84,6 +86,51 @@ class AuthService:
             "login succeeded", extra={"user_id": str(candidate.id), "session_id": str(session_id)}
         )
         return self._issue_tokens(candidate.id, session_id, refresh_jti, now, expires_at)
+
+    async def refresh(self, refresh_token: str) -> TokenPair:
+        """Rotate the refresh token and extend the session's idle window.
+
+        Every successful refresh invalidates the presented token. Presenting an old token
+        again means it was either raced by a concurrent refresh (benign, within the grace
+        window) or stolen and replayed, in which case the whole session is revoked.
+        """
+        claims = self._codec.decode(refresh_token, TokenType.REFRESH)
+        new_jti = uuid.uuid4()
+        rotated = await sessions_repo.rotate_refresh_token(
+            self._session,
+            session_id=claims.session_id,
+            user_id=claims.user_id,
+            presented_jti=claims.token_id,
+            new_jti=new_jti,
+            idle_timeout=self._idle_timeout,
+        )
+        if rotated is None:
+            await self._reject_refresh(claims)
+        await self._session.commit()
+        return self._issue_tokens(
+            claims.user_id, claims.session_id, new_jti, datetime.now(UTC), rotated.expires_at
+        )
+
+    async def _reject_refresh(self, claims: TokenClaims) -> NoReturn:
+        state = await sessions_repo.get_session_state(
+            self._session,
+            session_id=claims.session_id,
+            user_id=claims.user_id,
+            reuse_grace=timedelta(seconds=self._settings.refresh_reuse_grace_seconds),
+        )
+        if state is None or not state.is_usable:
+            raise InvalidTokenError
+        if state.previous_refresh_token_jti == claims.token_id and state.within_reuse_grace:
+            raise RefreshConflictError
+        await sessions_repo.revoke_session(
+            self._session, claims.session_id, SessionRevocationReason.TOKEN_REUSE
+        )
+        await self._session.commit()
+        logger.warning(
+            "refresh token reuse detected; session revoked",
+            extra={"user_id": str(claims.user_id), "session_id": str(claims.session_id)},
+        )
+        raise InvalidTokenError
 
     async def authenticate(self, access_token: str) -> Principal:
         """Resolve an access token to the caller, verifying the session is still live.
