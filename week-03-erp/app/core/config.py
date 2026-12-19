@@ -65,4 +65,4 @@ class Settings(BaseSettings):
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    return Settings()  # type: ignore[call-arg]  # values are loaded from the environment
+    return Settings()  # type: ignore[call-arg,unused-ignore]  # values come from the environment
