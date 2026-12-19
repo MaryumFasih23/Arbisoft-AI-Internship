@@ -1,8 +1,8 @@
 from enum import StrEnum
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, PostgresDsn, field_validator
+from pydantic import EmailStr, Field, PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -44,6 +44,35 @@ class Settings(BaseSettings):
     db_statement_timeout_ms: int = Field(default=5000, ge=100, le=600_000)
     db_readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
 
+    jwt_secret_key: SecretStr = Field(min_length=32)
+    jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
+    jwt_issuer: str = "arbisoft-erp"
+    jwt_audience: str = "arbisoft-erp-api"
+    access_token_ttl_seconds: int = Field(default=300, ge=30, le=3600)
+    # A session dies if it is not refreshed within this window (the 10-minute requirement).
+    session_idle_timeout_seconds: int = Field(default=600, ge=60, le=86_400)
+    # Hard cap on a session's lifetime regardless of refreshes; forces periodic re-login.
+    session_absolute_lifetime_seconds: int = Field(default=43_200, ge=300, le=2_592_000)
+    # Window in which presenting the just-rotated refresh token is treated as a benign
+    # concurrent refresh (409) rather than token theft (session revoked).
+    refresh_reuse_grace_seconds: int = Field(default=10, ge=0, le=60)
+
+    max_failed_login_attempts: int = Field(default=5, ge=1, le=100)
+    account_lockout_seconds: int = Field(default=900, ge=1, le=86_400)
+
+    # Argon2id cost parameters (defaults follow the RFC 9106 low-memory profile).
+    password_hash_time_cost: int = Field(default=3, ge=1, le=10)
+    password_hash_memory_cost_kib: int = Field(default=65_536, ge=1024, le=1_048_576)
+    password_hash_parallelism: int = Field(default=4, ge=1, le=16)
+    # Bounds concurrent hashes so a login burst cannot exhaust memory (memory_cost each).
+    password_hash_max_concurrency: int = Field(default=4, ge=1, le=64)
+
+    admin_email: EmailStr
+    admin_password: SecretStr = Field(min_length=12, max_length=128)
+    admin_full_name: str = Field(default="System Administrator", min_length=1, max_length=100)
+    admin_bootstrap_enabled: bool = True
+    admin_bootstrap_max_attempts: int = Field(default=5, ge=1, le=20)
+
     @field_validator("database_url")
     @classmethod
     def _require_async_driver(cls, value: PostgresDsn) -> PostgresDsn:
@@ -57,6 +86,23 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @field_validator("admin_email")
+    @classmethod
+    def _normalise_admin_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @model_validator(mode="after")
+    def _validate_token_lifetimes(self) -> Self:
+        if self.access_token_ttl_seconds > self.session_idle_timeout_seconds:
+            raise ValueError(
+                "ACCESS_TOKEN_TTL_SECONDS must not exceed SESSION_IDLE_TIMEOUT_SECONDS"
+            )
+        if self.session_idle_timeout_seconds > self.session_absolute_lifetime_seconds:
+            raise ValueError(
+                "SESSION_IDLE_TIMEOUT_SECONDS must not exceed SESSION_ABSOLUTE_LIFETIME_SECONDS"
+            )
+        return self
 
     @property
     def is_production(self) -> bool:

@@ -18,6 +18,8 @@ from app.main import create_app
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/erp_test"
 )
+ADMIN_EMAIL = "admin@example.com"
+ADMIN_PASSWORD = "Admin-Password-123!"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # Roles are reference data seeded by the migration, so they survive between tests.
 _MUTABLE_TABLES = "customer_logins, attendance, role_assignments, auth_sessions, users"
@@ -40,6 +42,13 @@ def make_settings() -> SettingsFactory:
             "database_url": TEST_DATABASE_URL,
             "access_log_enabled": False,
             "log_level": "WARNING",
+            "jwt_secret_key": "test-secret-key-that-is-long-enough-for-hs256",
+            "admin_email": ADMIN_EMAIL,
+            "admin_password": ADMIN_PASSWORD,
+            # Minimum Argon2 cost keeps the suite fast; production uses the defaults.
+            "password_hash_time_cost": 1,
+            "password_hash_memory_cost_kib": 1024,
+            "password_hash_parallelism": 1,
         }
         values.update(overrides)
         return Settings(_env_file=None, **values)
