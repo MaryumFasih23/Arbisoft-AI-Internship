@@ -1,5 +1,5 @@
 import logging
-from typing import Any, ClassVar
+from typing import Any
 
 from fastapi import FastAPI, Request, status
 from fastapi.encoders import jsonable_encoder
@@ -9,26 +9,10 @@ from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.exceptions import AppError
 from app.core.logging import request_id_var
 
 logger = logging.getLogger(__name__)
-
-
-class AppError(Exception):
-    """Base for expected, client-facing failures. The message is safe to return to clients."""
-
-    status_code: ClassVar[int] = status.HTTP_400_BAD_REQUEST
-    code: ClassVar[str] = "bad_request"
-    headers: ClassVar[dict[str, str] | None] = None
-
-    def __init__(self, message: str) -> None:
-        super().__init__(message)
-        self.message = message
-
-
-class ServiceUnavailableError(AppError):
-    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-    code = "service_unavailable"
 
 
 def _error_response(
