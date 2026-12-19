@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from ipaddress import IPv4Address, IPv6Address, ip_address
 from typing import Any
 
-from fastapi import APIRouter, Request, status
+from fastapi import APIRouter, Request, Response, status
 
 from app.api.deps import AuthServiceDep, CurrentPrincipal
 from app.models.auth_session import USER_AGENT_MAX_LENGTH
@@ -63,6 +63,20 @@ async def login(payload: LoginRequest, request: Request, auth: AuthServiceDep) -
 async def refresh(payload: RefreshRequest, auth: AuthServiceDep) -> TokenResponse:
     """Rotate the refresh token. Sessions not refreshed within the idle timeout expire."""
     return _token_response(await auth.refresh(payload.refresh_token))
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, responses=_UNAUTHORIZED)
+async def logout(principal: CurrentPrincipal, auth: AuthServiceDep) -> Response:
+    """Revoke the current session; its access and refresh tokens stop working immediately."""
+    await auth.logout(principal)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT, responses=_UNAUTHORIZED)
+async def logout_all(principal: CurrentPrincipal, auth: AuthServiceDep) -> Response:
+    """Revoke every active session of the current user, on all devices."""
+    await auth.logout_all(principal)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/me", response_model=CurrentUserResponse, responses=_UNAUTHORIZED)

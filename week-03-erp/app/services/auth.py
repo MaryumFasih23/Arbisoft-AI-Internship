@@ -132,6 +132,21 @@ class AuthService:
         )
         raise InvalidTokenError
 
+    async def logout(self, principal: Principal) -> None:
+        await sessions_repo.revoke_session(
+            self._session, principal.session_id, SessionRevocationReason.LOGOUT
+        )
+        await self._session.commit()
+
+    async def logout_all(self, principal: Principal) -> None:
+        revoked = await sessions_repo.revoke_user_sessions(
+            self._session, principal.user_id, SessionRevocationReason.LOGOUT_ALL
+        )
+        await self._session.commit()
+        logger.info(
+            "all sessions revoked", extra={"user_id": str(principal.user_id), "count": revoked}
+        )
+
     async def authenticate(self, access_token: str) -> Principal:
         """Resolve an access token to the caller, verifying the session is still live.
 
