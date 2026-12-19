@@ -244,9 +244,9 @@ machine, load generator on the same machine, production Argon2 settings, 50 conc
 | Endpoint | Requests | Throughput | p50 | p95 | Errors |
 | --- | --- | --- | --- | --- | --- |
 | `POST /auth/login` | 100 | 23 req/s | 1.9 s | 2.3 s | 0 |
-| `GET /auth/me` | 3000 | 184–194 req/s | 172 ms | 722–787 ms | 0 |
+| `GET /auth/me` | 3000 | 184â€“194 req/s | 172 ms | 722â€“787 ms | 0 |
 | `POST /auth/refresh` | 200 | 127 req/s | 240 ms | 1.1 s | 0 |
-| `GET /health/ready` | 3000 | 178–207 req/s | 160 ms | 686–780 ms | 0 |
+| `GET /health/ready` | 3000 | 178â€“207 req/s | 160 ms | 686â€“780 ms | 0 |
 
 - Login throughput is bounded by design: Argon2id (64 MiB, 3 iterations) with at most four
   concurrent hashes per instance. Latency above is queueing under 50 simultaneous logins.
