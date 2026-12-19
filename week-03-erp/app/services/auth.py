@@ -1,0 +1,123 @@
+import logging
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from ipaddress import IPv4Address, IPv6Address
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.core.exceptions import InvalidCredentialsError
+from app.core.passwords import PasswordHasher
+from app.core.tokens import TokenCodec
+from app.repositories import sessions as sessions_repo
+from app.repositories import users as users_repo
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class ClientInfo:
+    user_agent: str | None
+    ip_address: IPv4Address | IPv6Address | None
+
+
+@dataclass(frozen=True, slots=True)
+class TokenPair:
+    access_token: str
+    access_expires_at: datetime
+    refresh_token: str
+    refresh_expires_at: datetime
+
+
+class AuthService:
+    """Authentication use cases. Each public method is one short database transaction."""
+
+    def __init__(
+        self,
+        session: AsyncSession,
+        settings: Settings,
+        hasher: PasswordHasher,
+        codec: TokenCodec,
+    ) -> None:
+        self._session = session
+        self._settings = settings
+        self._hasher = hasher
+        self._codec = codec
+        self._idle_timeout = timedelta(seconds=settings.session_idle_timeout_seconds)
+        self._absolute_lifetime = timedelta(seconds=settings.session_absolute_lifetime_seconds)
+
+    async def login(self, email: str, password: str, client: ClientInfo) -> TokenPair:
+        candidate = await users_repo.get_login_candidate(self._session, email)
+        if candidate is None or candidate.is_locked:
+            # Spend the same hashing time as a real check so timing reveals nothing.
+            await self._hasher.verify_dummy(password)
+            raise InvalidCredentialsError
+
+        verification = await self._hasher.verify(candidate.password_hash, password)
+        if not verification.is_valid:
+            await self._register_failed_login(candidate.id)
+            raise InvalidCredentialsError
+        if not candidate.is_active:
+            raise InvalidCredentialsError
+
+        new_hash = await self._hasher.hash(password) if verification.needs_rehash else None
+        now = datetime.now(UTC)
+        session_id, refresh_jti = uuid.uuid4(), uuid.uuid4()
+        expires_at = now + self._idle_timeout
+        await sessions_repo.create_session(
+            self._session,
+            session_id=session_id,
+            user_id=candidate.id,
+            refresh_token_jti=refresh_jti,
+            expires_at=expires_at,
+            absolute_expires_at=now + self._absolute_lifetime,
+            user_agent=client.user_agent,
+            ip_address=client.ip_address,
+        )
+        await users_repo.record_successful_login(
+            self._session, candidate.id, new_password_hash=new_hash
+        )
+        await self._session.commit()
+        logger.info(
+            "login succeeded", extra={"user_id": str(candidate.id), "session_id": str(session_id)}
+        )
+        return self._issue_tokens(candidate.id, session_id, refresh_jti, now, expires_at)
+
+    async def _register_failed_login(self, user_id: uuid.UUID) -> None:
+        locked = await users_repo.record_failed_login(
+            self._session,
+            user_id,
+            max_attempts=self._settings.max_failed_login_attempts,
+            lockout=timedelta(seconds=self._settings.account_lockout_seconds),
+        )
+        await self._session.commit()
+        logger.warning(
+            "login failed: wrong password", extra={"user_id": str(user_id), "locked": locked}
+        )
+
+    def _issue_tokens(
+        self,
+        user_id: uuid.UUID,
+        session_id: uuid.UUID,
+        refresh_jti: uuid.UUID,
+        now: datetime,
+        session_expires_at: datetime,
+    ) -> TokenPair:
+        access_token, access_expires_at = self._codec.issue_access_token(
+            user_id=user_id, session_id=session_id, now=now
+        )
+        # The refresh token lives exactly as long as the session's idle window.
+        refresh_token = self._codec.issue_refresh_token(
+            user_id=user_id,
+            session_id=session_id,
+            token_id=refresh_jti,
+            now=now,
+            expires_at=session_expires_at,
+        )
+        return TokenPair(
+            access_token=access_token,
+            access_expires_at=min(access_expires_at, session_expires_at),
+            refresh_token=refresh_token,
+            refresh_expires_at=session_expires_at,
+        )
