@@ -1,0 +1,49 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    SmallInteger,
+    String,
+    Uuid,
+    func,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base, TimestampMixin
+from app.models.role import Role
+
+EMAIL_MAX_LENGTH = 254  # RFC 5321 path limit
+FULL_NAME_MAX_LENGTH = 100
+
+
+class User(TimestampMixin, Base):
+    __tablename__ = "users"
+    __table_args__ = (
+        # Emails are normalised to lower case by the application; the database enforces it
+        # so the unique constraint is effectively case-insensitive.
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+        CheckConstraint("length(trim(full_name)) > 0", name="full_name_not_blank"),
+        CheckConstraint("failed_login_attempts >= 0", name="failed_login_attempts_non_negative"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, default=uuid.uuid4, server_default=func.gen_random_uuid()
+    )
+    email: Mapped[str] = mapped_column(String(EMAIL_MAX_LENGTH), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    full_name: Mapped[str] = mapped_column(String(FULL_NAME_MAX_LENGTH))
+    role_id: Mapped[int] = mapped_column(
+        SmallInteger, ForeignKey("roles.id", ondelete="RESTRICT"), index=True
+    )
+    is_active: Mapped[bool] = mapped_column(server_default=text("true"))
+    failed_login_attempts: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    locked_until: Mapped[datetime | None]
+    # Indexed for the future inactive-user cleanup job, which filters on this column.
+    last_login_at: Mapped[datetime | None] = mapped_column(index=True)
+
+    # lazy="raise" forbids implicit lazy loading, which is illegal under asyncio and the
+    # usual cause of N+1 queries; callers must load related rows explicitly.
+    role: Mapped[Role] = relationship(lazy="raise")

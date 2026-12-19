@@ -1,0 +1,260 @@
+# Arbisoft ERP
+
+Backend for a role-based ERP system (admin, staff, customer), built as a modular monolith with
+FastAPI, PostgreSQL, SQLAlchemy 2.0 (async), Alembic and Pydantic.
+
+## Tech stack
+
+| Concern | Choice |
+| --- | --- |
+| Web framework | FastAPI on Uvicorn (ASGI) |
+| Database | PostgreSQL 15+ via asyncpg |
+| ORM and migrations | SQLAlchemy 2.0 (async) and Alembic |
+| Configuration | pydantic-settings, validated at startup |
+| Quality | Ruff (lint and format), mypy (strict), pytest |
+
+## Project structure
+
+```
+app/
+  api/          # HTTP layer: routers, request dependencies, role-based permissions
+  core/         # configuration, logging, middleware, errors, password hashing, JWT
+  db/           # declarative base, engine, connection pool and session factory
+  models/       # SQLAlchemy ORM models (one module per aggregate)
+  repositories/ # SQL queries, returning lightweight immutable records
+  schemas/      # Pydantic request and response models
+  services/     # use cases and transaction boundaries (authentication, admin bootstrap)
+  main.py       # application factory
+migrations/     # Alembic migration scripts
+scripts/        # operational tooling (load testing)
+tests/
+  unit/         # fast tests without I/O
+  integration/  # tests against a real PostgreSQL database
+```
+
+## Getting started
+
+### Prerequisites
+
+- Python 3.12+
+- PostgreSQL 15+
+
+### Installation
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+```
+
+### Configuration
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and set every value. The application refuses to start if a required value is missing
+or invalid (for example a JWT secret shorter than 32 characters, an admin password shorter than
+12 characters, or an access-token lifetime longer than the session idle timeout). `.env` is
+git-ignored and must never be committed.
+
+On startup every instance ensures the administrator from `ADMIN_EMAIL` / `ADMIN_PASSWORD` exists.
+This is idempotent and safe with many instances; an existing account is never modified, so change
+the admin password through the application rather than the environment.
+
+### Database migrations
+
+```bash
+alembic upgrade head                              # apply all migrations
+alembic revision --autogenerate -m "describe change"  # create a migration, then review it
+alembic downgrade -1                              # roll back the latest migration
+```
+
+The initial migration also seeds the `admin`, `staff` and `customer` roles.
+
+### Running the API
+
+```bash
+uvicorn app.main:create_app --factory --reload
+```
+
+Behind a reverse proxy, add `--proxy-headers --forwarded-allow-ips=<proxy ip>` so client IP
+addresses recorded on sessions are correct.
+
+Interactive API docs are served at `http://localhost:8000/docs` outside production.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /health/live` | Liveness: the process is serving requests (no dependencies checked) |
+| `GET /health/ready` | Readiness: the database responds within the configured timeout |
+| `POST /api/v1/auth/login` | Exchange email and password for an access and refresh token |
+| `POST /api/v1/auth/refresh` | Rotate the refresh token and extend the session |
+| `POST /api/v1/auth/logout` | Revoke the current session |
+| `POST /api/v1/auth/logout-all` | Revoke every session of the current user |
+| `GET /api/v1/auth/me` | Current user and role |
+
+Errors share one envelope: `{"error": {"code", "message", "request_id", "details?"}}`.
+
+## Authentication
+
+- **Passwords** are hashed with Argon2id in a worker thread, with a concurrency limit that caps
+  memory use. Logins for unknown emails still run a hash so timing does not reveal which
+  accounts exist; all credential failures return the same `401`.
+- **Brute-force protection:** after `MAX_FAILED_LOGIN_ATTEMPTS` consecutive failures the account
+  is locked for `ACCOUNT_LOCKOUT_SECONDS`, enforced atomically in the database.
+- **Tokens:** short-lived JWT access tokens (default 5 minutes) and JWT refresh tokens, signed
+  with HMAC and validated for signature, expiry, issuer, audience, type and required claims.
+  Tokens carry identity only; the role is read from the database on each request.
+- **Server-side sessions:** each login creates an `auth_sessions` row. Every authenticated request
+  checks, in one indexed query, that the session is not revoked or expired and the user is active,
+  so logout, deactivation and role changes take effect on the next request.
+- **10-minute idle expiry:** a session expires `SESSION_IDLE_TIMEOUT_SECONDS` after login or the
+  last successful refresh. Refreshing slides the window forward, capped by
+  `SESSION_ABSOLUTE_LIFETIME_SECONDS`.
+- **Refresh token rotation:** each refresh issues a new refresh token through a single
+  compare-and-swap `UPDATE`, so concurrent refreshes have exactly one winner. Losers within
+  `REFRESH_REUSE_GRACE_SECONDS` receive `409` and the session stays valid; replaying an old
+  refresh token after that revokes the whole session (token theft detection).
+- **Authorisation:** `require_roles(RoleName.ADMIN, ...)` builds a reusable dependency that
+  returns `403` for other roles.
+## Database design
+
+```mermaid
+erDiagram
+    roles ||--o{ users : "current role"
+    users ||--o{ role_assignments : "role history"
+    roles ||--o{ role_assignments : "assigned / previous role"
+    users |o--o{ role_assignments : "assigned by"
+    users ||--o{ auth_sessions : "logs in"
+    users ||--o{ attendance : "attends"
+    users ||--o{ customer_logins : "logs in (customer)"
+    auth_sessions |o--o{ attendance : "qualifying session"
+    auth_sessions |o--o{ customer_logins : "login session"
+
+    roles {
+        smallint id PK
+        varchar name UK
+        varchar description
+        timestamptz created_at
+    }
+    users {
+        uuid id PK
+        varchar email UK "lower-case enforced"
+        varchar password_hash
+        varchar full_name
+        smallint role_id FK
+        boolean is_active
+        smallint failed_login_attempts
+        timestamptz locked_until
+        timestamptz last_login_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    role_assignments {
+        bigint id PK
+        uuid user_id FK
+        smallint role_id FK
+        smallint previous_role_id FK "nullable"
+        uuid assigned_by_id FK "nullable = system"
+        timestamptz assigned_at
+    }
+    auth_sessions {
+        uuid id PK
+        uuid user_id FK
+        uuid refresh_token_jti
+        uuid previous_refresh_token_jti
+        timestamptz created_at
+        timestamptz last_refreshed_at
+        timestamptz expires_at "idle expiry"
+        timestamptz absolute_expires_at
+        timestamptz revoked_at
+        varchar revoked_reason
+        varchar user_agent
+        inet ip_address
+    }
+    attendance {
+        bigint id PK
+        uuid user_id FK
+        date attendance_date "UK with user_id"
+        uuid session_id FK "nullable"
+        timestamptz marked_at
+    }
+    customer_logins {
+        bigint id PK
+        uuid user_id FK
+        date login_date "UK with user_id"
+        boolean is_first_login "unique per user when true"
+        uuid session_id FK "nullable"
+        timestamptz first_logged_in_at
+    }
+```
+
+Key decisions:
+
+- **Current role plus history.** `users.role_id` holds the current role for a single indexed lookup
+  on each request. `role_assignments` is an append-only log (previous role, new role, actor,
+  timestamp) written in the same transaction as every role change.
+- **History is preserved.** Foreign keys from history tables (`role_assignments`, `attendance`,
+  `customer_logins`) use `ON DELETE RESTRICT`. Sessions are operational data and cascade with
+  their user; history rows keep their data with `session_id` set to `NULL` when a session is purged.
+- **Duplicates are impossible, not just unlikely.** `UNIQUE (user_id, attendance_date)` and
+  `UNIQUE (user_id, login_date)` let concurrent instances insert with `ON CONFLICT DO NOTHING`.
+  A partial unique index allows exactly one `is_first_login` row per customer.
+- **Bounded growth.** `customer_logins` stores one row per customer per day rather than every
+  login, so daily unique-customer counts are index range scans.
+- **Indexes follow query patterns:** active sessions per user (partial index on
+  `revoked_at IS NULL`), expired-session purge (`expires_at`), daily statistics (`attendance_date`,
+  `login_date`), inactive-user cleanup (`last_login_at`) and per-user role history.
+- **Integrity in the database.** Check constraints enforce lower-case emails, non-blank names,
+  consistent revocation fields, valid revocation reasons and idle expiry within absolute expiry.
+- All timestamps are `TIMESTAMPTZ` and every connection runs with `timezone = UTC`.
+
+## Testing and quality checks
+
+Integration tests need an empty PostgreSQL database; the suite builds the schema through the
+Alembic migrations and verifies that the models and migrations do not drift:
+
+```bash
+createdb erp_test
+export TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/erp_test
+pytest --cov
+```
+
+```bash
+ruff check .
+ruff format --check .
+mypy app tests
+```
+
+GitHub Actions runs linting, type checking and the test suite on every pull request.
+
+### Load testing
+
+`scripts/load_test.py` fires concurrent requests at a running server and reports throughput and
+latency percentiles. Run it against a local or staging instance only:
+
+```bash
+python scripts/load_test.py --base-url http://127.0.0.1:8000 \
+    --email admin@example.com --password '<admin password>' --concurrency 50 --requests 3000
+```
+
+Measured on a development laptop (Windows 11, one Uvicorn worker, PostgreSQL 18 on the same
+machine, load generator on the same machine, production Argon2 settings, 50 concurrent clients):
+
+| Endpoint | Requests | Throughput | p50 | p95 | Errors |
+| --- | --- | --- | --- | --- | --- |
+| `POST /auth/login` | 100 | 23 req/s | 1.9 s | 2.3 s | 0 |
+| `GET /auth/me` | 3000 | 184–194 req/s | 172 ms | 722–787 ms | 0 |
+| `POST /auth/refresh` | 200 | 127 req/s | 240 ms | 1.1 s | 0 |
+| `GET /health/ready` | 3000 | 178–207 req/s | 160 ms | 686–780 ms | 0 |
+
+- Login throughput is bounded by design: Argon2id (64 MiB, 3 iterations) with at most four
+  concurrent hashes per instance. Latency above is queueing under 50 simultaneous logins.
+- `GET /auth/me` performs about the same as the readiness probe, so authentication (JWT check
+  and one indexed query, about 0.08 ms in PostgreSQL) adds little cost; this run is limited by the
+  single worker and the load generator sharing the machine.
+- Worker memory stayed at about 92 MB across two consecutive runs (no growth), and PostgreSQL held
+  10 connections (the configured pool size) after the runs.
+
+These figures describe one machine and are not a capacity claim. Scale horizontally by running
+more workers or instances behind a load balancer; no state is held in process memory.
