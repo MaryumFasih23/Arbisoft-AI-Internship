@@ -25,9 +25,7 @@ class RoleAssignment(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
-    role_id: Mapped[int] = mapped_column(
-        SmallInteger, ForeignKey("roles.id", ondelete="RESTRICT")
-    )
+    role_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("roles.id", ondelete="RESTRICT"))
     previous_role_id: Mapped[int | None] = mapped_column(
         SmallInteger, ForeignKey("roles.id", ondelete="RESTRICT")
     )

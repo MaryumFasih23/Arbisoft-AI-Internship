@@ -15,7 +15,7 @@ USER_AGENT_MAX_LENGTH = 512
 class SessionRevocationReason(StrEnum):
     LOGOUT = "logout"
     LOGOUT_ALL = "logout_all"
-    TOKEN_REUSE = "token_reuse"
+    TOKEN_REUSE = "token_reuse"  # noqa: S105  # enum label, not a credential
     USER_DEACTIVATED = "user_deactivated"
 
 
