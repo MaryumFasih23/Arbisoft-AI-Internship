@@ -25,6 +25,7 @@ async def test_readiness_returns_503_when_database_unreachable(
         database_url="postgresql+asyncpg://nobody:nothing@127.0.0.1:1/missing",
         db_connect_timeout_seconds=1,
         db_readiness_timeout_seconds=1,
+        admin_bootstrap_enabled=False,
     )
     app = create_app(settings)
 
