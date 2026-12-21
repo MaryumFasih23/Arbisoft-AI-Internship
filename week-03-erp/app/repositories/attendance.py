@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.models import Attendance, AuthSession, Role, RoleName, User
+from app.repositories.user_search import matches_user
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,8 +35,20 @@ class AttendanceRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class SessionAttendance:
+    """How one staff session relates to attendance, evaluated with the database clock."""
+
+    today: date
+    recorded_at: datetime | None  # today's record, whichever session earned it
+    session_started_at: datetime
+    eligible_at: datetime
+    counts_for: date  # business day this session earns, or already earned
+
+
+@dataclass(frozen=True, slots=True)
 class AttendanceFilters:
     employee_id: uuid.UUID | None = None
+    search: str | None = None
     date_from: date | None = None
     date_to: date | None = None
 
@@ -43,6 +56,9 @@ class AttendanceFilters:
         conditions: list[ColumnElement[bool]] = []
         if self.employee_id is not None:
             conditions.append(Attendance.user_id == self.employee_id)
+        if self.search is not None:
+            matching_users = select(User.id).where(matches_user(self.search))
+            conditions.append(Attendance.user_id.in_(matching_users))
         if self.date_from is not None:
             conditions.append(Attendance.attendance_date >= self.date_from)
         if self.date_to is not None:
@@ -95,6 +111,30 @@ async def record_attendance(
         .returning(Attendance.id)
     )
     return recorded_id is not None
+
+
+async def get_session_attendance(
+    session: AsyncSession, session_id: uuid.UUID, policy: AttendancePolicy
+) -> SessionAttendance | None:
+    today = cast(func.timezone(policy.timezone, func.now()), Date)
+    recorded_at = (
+        select(Attendance.marked_at)
+        .where(Attendance.user_id == AuthSession.user_id, Attendance.attendance_date == today)
+        .correlate(AuthSession)
+        .scalar_subquery()
+    )
+    row = (
+        await session.execute(
+            select(
+                today,
+                recorded_at,
+                AuthSession.created_at,
+                _qualified_at(policy),
+                _qualified_date(policy),
+            ).where(AuthSession.id == session_id)
+        )
+    ).one_or_none()
+    return SessionAttendance(*row) if row else None
 
 
 async def list_attendance(

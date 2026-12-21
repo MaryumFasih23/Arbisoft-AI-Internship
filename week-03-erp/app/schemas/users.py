@@ -7,10 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 from app.models import RoleName
 from app.models.user import FULL_NAME_MAX_LENGTH
 from app.schemas.auth import PASSWORD_MAX_LENGTH, NormalisedEmail
-from app.schemas.common import PageParams
+from app.schemas.common import NO_CONTROL_CHARACTERS, PageParams, UserSearch
 
 PASSWORD_MIN_LENGTH = 12
-_NO_CONTROL_CHARACTERS = r"^[^\x00-\x1f\x7f]*$"
 
 FullName = Annotated[
     str,
@@ -18,7 +17,7 @@ FullName = Annotated[
         strip_whitespace=True,
         min_length=1,
         max_length=FULL_NAME_MAX_LENGTH,
-        pattern=_NO_CONTROL_CHARACTERS,
+        pattern=NO_CONTROL_CHARACTERS,
     ),
 ]
 
@@ -26,13 +25,7 @@ FullName = Annotated[
 class UserListParams(PageParams):
     role: RoleName | None = None
     is_active: bool | None = None
-    search: str | None = Field(
-        default=None,
-        min_length=2,
-        max_length=100,
-        pattern=_NO_CONTROL_CHARACTERS,
-        description="Case-insensitive match on part of the email or full name",
-    )
+    search: UserSearch = None
 
 
 class UserCreateRequest(BaseModel):
