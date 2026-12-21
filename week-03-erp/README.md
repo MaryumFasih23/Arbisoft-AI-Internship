@@ -22,7 +22,24 @@ and a single-page React frontend.
 | ORM and migrations | SQLAlchemy 2.0 (async) and Alembic |
 | Configuration | pydantic-settings, validated at startup |
 | Frontend | React 19, TypeScript (strict), Vite, TanStack Query |
-| Quality | Ruff, mypy (strict), pytest; ESLint, Vitest, React Testing Library |
+| Quality | Ruff, mypy (strict), pytest; ESLint, Vitest, React Testing Library; Playwright and axe |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    browser["Browser: React single page"] -->|"HTTPS, same origin"| proxy["Web server: static files, /api proxy"]
+    proxy --> api["FastAPI: api > services > repositories"]
+    api --> db[("PostgreSQL")]
+    scheduler["Cleanup scheduler: separate process"] --> db
+```
+
+- **One deployable backend in layers.** Routes validate input and check the role, services hold the use
+  case and own the transaction, repositories hold the SQL. Dependencies point in that direction only.
+- **All shared state is in PostgreSQL**: sessions, lockouts, throttling and job coordination. API
+  processes hold none, so any of them can answer any request.
+- **One page.** The role from the server selects the admin, staff or customer section of the same page;
+  there is no client-side routing.
 
 ## Project structure
 
@@ -48,6 +65,7 @@ frontend/src/
   components/   # reusable UI: fields, dialogs, tables, chart
   features/     # login, admin, staff, customer and account sections
   hooks/ utils/ types/ config/
+frontend/e2e/   # browser tests of the complete system
 ```
 
 ## Getting started
@@ -110,7 +128,24 @@ Open `http://localhost:5173` and sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`
 `/api` to `http://localhost:8000`; set `API_PROXY_TARGET` to use another address.
 
 For production, run `npm run build`, serve `frontend/dist` over HTTPS and forward `/api` to the API
-from the **same origin**, which keeps the refresh cookie first-party and needs no CORS settings.
+from the **same origin**, which keeps the refresh cookie first-party and needs no CORS settings. With
+nginx, for example:
+
+```nginx
+location / {
+    root /srv/erp/dist;
+    try_files $uri /index.html;
+    add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    add_header X-Content-Type-Options nosniff;
+    add_header Referrer-Policy no-referrer;
+    add_header Strict-Transport-Security "max-age=31536000";
+}
+location /api/ {
+    proxy_pass http://127.0.0.1:8000;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
 
 ### Running the inactive-user cleanup
 
@@ -196,6 +231,7 @@ Errors share one envelope: `{"error": {"code", "message", "request_id", "details
   than the idle timeout starts again from zero.
 - **One refresh at a time:** requests share one refresh, tabs coordinate through the Web Locks API,
   and a refused request is retried once at most. Signing out in one tab signs out all tabs.
+- **Reloading is safe.** A refresh outlives the page that started it, so its new cookie is not lost.
 - **The server decides.** Roles only select what the page shows; every endpoint checks the role in
   the database.
 
@@ -311,9 +347,7 @@ up is caught up at the next start. An external scheduler such as cron can call `
 - **Repeatable:** removed users are never selected again, so running it twice changes nothing.
 - **Audit:** every run is stored with its status, cut-off and count, and logged as structured JSON.
 
-Existing accounts get a full seven days from the migration that introduces the cleanup. On a
-development laptop, removing 10,100 users with 60,600 sessions out of 50,500 users took 3 to 5
-seconds.
+Existing accounts get a full seven days from the migration that introduces the cleanup.
 
 ## Database design
 
@@ -426,7 +460,7 @@ Key decisions:
 - **Covering index for statistics.** The `customer_logins` index on `(login_date, user_id)` includes
   `is_first_login`, so reports read only the index entries of the requested days.
 - **Indexes follow query patterns:** active sessions per user (partial index on
-  `revoked_at IS NULL`), expired-session purge (`expires_at`), daily statistics (`attendance_date`,
+  `revoked_at IS NULL`), session expiry (`expires_at`), daily statistics (`attendance_date`,
   `login_date`), inactive-user cleanup (latest sign-in, and last refresh per user) and per-user role history.
 - **Integrity in the database.** Check constraints enforce lower-case emails, non-blank names,
   consistent revocation fields, valid revocation reasons and idle expiry within absolute expiry.
@@ -443,9 +477,7 @@ npm test
 npm run build
 ```
 
-Backend:
-
-Integration tests need an empty PostgreSQL database; the suite builds the schema through the
+Backend integration tests need an empty PostgreSQL database; the suite builds the schema through the
 Alembic migrations and verifies that the models and migrations do not drift:
 
 ```bash
@@ -460,7 +492,22 @@ ruff format --check .
 mypy app tests
 ```
 
-GitHub Actions runs linting, type checking and the test suite on every pull request.
+End-to-end tests drive a real browser against the real API and database, for all three roles. Time is
+simulated: the browser clock is moved forward and timestamps in the database are moved back. The
+database name must end in `_e2e`, because the suite deletes data. Run them with the Python virtual
+environment active:
+
+```bash
+createdb erp_e2e
+cd frontend
+npx playwright install chromium
+npm run test:e2e     # E2E_DATABASE_URL overrides postgresql://postgres:postgres@localhost:5432/erp_e2e
+```
+
+They cover user creation, role changes, attendance, statistics, session expiry, several tabs, the
+cleanup, keyboard use, WCAG 2.1 AA rules (axe) and layouts of 1280 and 360 pixels.
+
+GitHub Actions runs every check above on each pull request.
 
 ### Load testing
 
@@ -472,35 +519,45 @@ python scripts/load_test.py --base-url http://127.0.0.1:8000 \
     --email admin@example.com --password '<admin password>' --concurrency 50 --requests 3000
 ```
 
-Measured on a development laptop (Windows 11, one Uvicorn worker, PostgreSQL 18 on the same
-machine, load generator on the same machine, production Argon2 settings, 50 concurrent clients):
+**Environment:** a development laptop (Intel i7-10510U, 4 cores, 16 GB, Windows 11) running one Uvicorn
+worker, PostgreSQL 18 and the load generator together. **Dataset:** 50,500 users, 303,000 sessions,
+1,000,000 customer logins, 128,000 attendance records. **Concurrency:** 50 clients. Second of two
+consecutive runs, production Argon2 settings:
 
-| Endpoint | Requests | Throughput | p50 | p95 | Errors |
+| Operation | Requests | Throughput | Mean | p95 | Errors |
 | --- | --- | --- | --- | --- | --- |
-| `POST /auth/login` | 100 | 23 req/s | 1.9 s | 2.3 s | 0 |
-| `GET /auth/me` | 3000 | 184–194 req/s | 172 ms | 722–787 ms | 0 |
-| `POST /auth/refresh` | 200 | 127 req/s | 240 ms | 1.1 s | 0 |
-| `GET /health/ready` | 3000 | 178–207 req/s | 160 ms | 686–780 ms | 0 |
+| Log in | 100 | 14 req/s | 2.7 s | 3.6 s | 0% |
+| Authenticated request (`/auth/me`) | 600 | 95 req/s | 497 ms | 1.5 s | 0% |
+| Refresh a token | 100 | 109 req/s | 403 ms | 739 ms | 0% |
+| List and search users | 300 | 87 req/s | 531 ms | 1.4 s | 0% |
+| List attendance | 300 | 99 req/s | 464 ms | 1.3 s | 0% |
+| Customer statistics (30 days) | 300 | 56 req/s | 822 ms | 2.2 s | 0% |
+| Readiness probe | 600 | 97 req/s | 493 ms | 1.5 s | 0% |
 
-- Login throughput is bounded by design: Argon2id (64 MiB, 3 iterations) with at most four
-  concurrent hashes per instance. Latency above is queueing under 50 simultaneous logins.
-- `GET /auth/me` performs about the same as the readiness probe, so authentication (JWT check
-  and one indexed query, about 0.08 ms in PostgreSQL) adds little cost; this run is limited by the
-  single worker and the load generator sharing the machine.
-- Worker memory stayed at about 92 MB across two consecutive runs (no growth), and PostgreSQL held
-  10 connections (the configured pool size) after the runs.
+- **The bottleneck is the machine, not the queries.** The readiness probe, which only runs `SELECT 1`, is
+  as slow as an authenticated request: 50 clients queue for one worker that shares the CPU with
+  everything else. Results varied by up to about 40% between runs.
+- **Logins are limited on purpose:** Argon2id (64 MiB, 3 iterations), at most four hashes at a time per
+  process.
+- **Database:** the session check on each request takes about 0.1 ms, and the 30-day customer report
+  (82,000 logins) about 40 ms through an index-only scan. A full year (1,000,000 logins) takes about 1 s.
+- **Connection pool:** at most 20 connections were open, which is the configured limit
+  (`DB_POOL_SIZE` + `DB_MAX_OVERFLOW`), and 2 were busy on average. No request timed out waiting for one.
+- **Memory:** 84 MB at start, 361 MB while hashing four passwords, 100 MB and 99 MB after the first and
+  second run, so nothing accumulates.
+- **Cleanup:** removing 10,000 users took 3.1 seconds in 20 batches; repeating the run took 31 ms and
+  changed nothing.
 
-Admin endpoints, measured later on the same laptop under heavier background load (300 requests each,
-50 concurrent clients; 50,500 users, 1,000,000 customer logins and about 128,000 attendance records):
+These figures describe one machine and are not a capacity claim. Scale by running more workers or
+instances behind a load balancer.
 
-| Endpoint | Throughput | p50 | p95 | Errors |
-| --- | --- | --- | --- | --- |
-| `GET /users?search=user42` | 79 req/s | 412 ms | 1.6 s | 0 |
-| `GET /attendance` | 89 req/s | 360 ms | 1.5 s | 0 |
-| `GET /analytics/customers` (30 days) | 71 req/s | 625 ms | 1.4 s | 0 |
+## Known limitations
 
-In that run `GET /auth/me` reached 88 req/s. On this data `EXPLAIN ANALYZE` shows index-only scans
-for customer statistics: 72 ms for 30 days (82,000 logins) and 0.99 s for a full year (1,000,000).
-
-These figures describe one machine and are not a capacity claim. Scale horizontally by running
-more workers or instances behind a load balancer; no state is held in process memory.
+- An unattended page signs out 8 to 10 minutes after the last interaction, because activity is reported
+  to the server at most every 2 minutes.
+- Attendance shows that a session stayed active, not that somebody was working.
+- Someone who knows an email address can lock that account for `ACCOUNT_LOCKOUT_SECONDS` by failing to
+  log in on purpose.
+- Expired sessions are kept, so `auth_sessions` grows with every login. A retention period should be
+  agreed before long-term use.
+- Users cannot change or reset their password, and a removed account cannot be restored through the API.

@@ -31,7 +31,8 @@ def _report(name: str, latencies_ms: list[float], statuses: Counter[int], elapse
 
     print(
         f"{name:<10} n={len(ordered):<5} rps={len(ordered) / elapsed:8.1f}  "
-        f"p50={statistics.median(ordered):7.1f}ms  p95={percentile(0.95):7.1f}ms  "
+        f"mean={statistics.fmean(ordered):7.1f}ms  p50={statistics.median(ordered):7.1f}ms  "
+        f"p95={percentile(0.95):7.1f}ms  "
         f"p99={percentile(0.99):7.1f}ms  max={ordered[-1]:7.1f}ms  statuses={dict(statuses)}"
     )
 
