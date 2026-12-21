@@ -6,14 +6,14 @@ from fastapi import APIRouter, Query, Request, Response, status
 from app.api.deps import UserServiceDep
 from app.api.openapi import ADMIN_ONLY, NOT_FOUND, Responses
 from app.api.permissions import AdminPrincipal, require_admin
-from app.models import RoleName
 from app.repositories.user_management import UserFilters
-from app.schemas.common import Page, PageDep
+from app.schemas.common import Page, PageQuery
 from app.schemas.users import (
     RoleChangeRequest,
     RoleHistoryResponse,
     StatusChangeRequest,
     UserCreateRequest,
+    UserListParams,
     UserResponse,
     UserUpdateRequest,
 )
@@ -53,28 +53,16 @@ async def create_user(
 
 @router.get("", response_model=Page[UserResponse])
 async def list_users(
-    page: PageDep,
-    users: UserServiceDep,
-    role: RoleName | None = None,
-    is_active: bool | None = None,
-    search: Annotated[
-        str | None,
-        Query(
-            min_length=2,
-            max_length=100,
-            pattern=r"^[^\x00-\x1f\x7f]*$",
-            description="Case-insensitive match on part of the email or full name",
-        ),
-    ] = None,
+    params: Annotated[UserListParams, Query()], users: UserServiceDep
 ) -> Page[UserResponse]:
     """List users, newest first."""
-    filters = UserFilters(role=role, is_active=is_active, search=search)
-    records, total = await users.search(filters, limit=page.limit, offset=page.offset)
+    filters = UserFilters(role=params.role, is_active=params.is_active, search=params.search)
+    records, total = await users.search(filters, limit=params.limit, offset=params.offset)
     return Page(
         items=[UserResponse.model_validate(record) for record in records],
         total=total,
-        limit=page.limit,
-        offset=page.offset,
+        limit=params.limit,
+        offset=params.offset,
     )
 
 
@@ -114,7 +102,7 @@ async def change_user_status(
     responses={**NOT_FOUND},
 )
 async def read_role_history(
-    user_id: uuid.UUID, page: PageDep, users: UserServiceDep
+    user_id: uuid.UUID, page: PageQuery, users: UserServiceDep
 ) -> Page[RoleHistoryResponse]:
     """Every role the user has held, newest first."""
     records, total = await users.role_history(user_id, limit=page.limit, offset=page.offset)
