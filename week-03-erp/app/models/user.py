@@ -33,6 +33,16 @@ class User(TimestampMixin, Base):
             f"NOT is_primary_admin OR (is_active AND role_id = {ADMIN_ROLE_ID})",
             name="primary_admin_protected",
         ),
+        # Serves the default admin listing order without sorting the table.
+        Index("ix_users_created_at_id", "created_at", "id"),
+        # Trigram index: substring search on email or name without a sequential scan.
+        Index(
+            "ix_users_search_trgm",
+            "email",
+            "full_name",
+            postgresql_using="gin",
+            postgresql_ops={"email": "gin_trgm_ops", "full_name": "gin_trgm_ops"},
+        ),
         Index(
             "uq_users_primary_admin",
             "is_primary_admin",

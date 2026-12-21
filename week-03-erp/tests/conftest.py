@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.core.config import Settings
 from app.db.session import create_engine, create_session_factory
 from app.main import create_app
+from tests.factories import bearer, login
 
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/erp_test"
@@ -123,3 +124,9 @@ async def app(
 async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     async with http_client(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+async def admin_headers(client: AsyncClient) -> dict[str, str]:
+    """Authorization header of the bootstrapped primary admin."""
+    return bearer((await login(client, ADMIN_EMAIL, ADMIN_PASSWORD))["access_token"])

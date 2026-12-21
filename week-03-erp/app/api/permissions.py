@@ -1,4 +1,7 @@
 from collections.abc import Awaitable, Callable
+from typing import Annotated
+
+from fastapi import Depends
 
 from app.api.deps import CurrentPrincipal
 from app.core.exceptions import PermissionDeniedError
@@ -24,3 +27,7 @@ def require_roles(*allowed: RoleName) -> Callable[[Principal], Awaitable[Princip
         return principal
 
     return dependency
+
+
+require_admin = Depends(require_roles(RoleName.ADMIN))
+AdminPrincipal = Annotated[Principal, require_admin]

@@ -1,19 +1,15 @@
 from datetime import UTC, datetime
 from ipaddress import IPv4Address, IPv6Address, ip_address
-from typing import Any
 
 from fastapi import APIRouter, Request, Response, status
 
 from app.api.deps import AuthServiceDep, CurrentPrincipal
+from app.api.openapi import UNAUTHORIZED
 from app.models.auth_session import USER_AGENT_MAX_LENGTH
 from app.schemas.auth import CurrentUserResponse, LoginRequest, RefreshRequest, TokenResponse
 from app.services.auth import ClientInfo, TokenPair
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-_UNAUTHORIZED: dict[int | str, dict[str, Any]] = {
-    status.HTTP_401_UNAUTHORIZED: {"description": "Invalid credentials or token"}
-}
 
 
 def _client_info(request: Request) -> ClientInfo:
@@ -43,7 +39,7 @@ def _token_response(tokens: TokenPair) -> TokenResponse:
     )
 
 
-@router.post("/login", response_model=TokenResponse, responses=_UNAUTHORIZED)
+@router.post("/login", response_model=TokenResponse, responses=UNAUTHORIZED)
 async def login(payload: LoginRequest, request: Request, auth: AuthServiceDep) -> TokenResponse:
     """Exchange email and password for an access token and a refresh token."""
     tokens = await auth.login(payload.email, payload.password, _client_info(request))
@@ -54,7 +50,7 @@ async def login(payload: LoginRequest, request: Request, auth: AuthServiceDep) -
     "/refresh",
     response_model=TokenResponse,
     responses={
-        **_UNAUTHORIZED,
+        **UNAUTHORIZED,
         status.HTTP_409_CONFLICT: {
             "description": "Token was just rotated by a concurrent request; use the newest token"
         },
@@ -65,21 +61,21 @@ async def refresh(payload: RefreshRequest, auth: AuthServiceDep) -> TokenRespons
     return _token_response(await auth.refresh(payload.refresh_token))
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, responses=_UNAUTHORIZED)
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, responses=UNAUTHORIZED)
 async def logout(principal: CurrentPrincipal, auth: AuthServiceDep) -> Response:
     """Revoke the current session; its access and refresh tokens stop working immediately."""
     await auth.logout(principal)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT, responses=_UNAUTHORIZED)
+@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT, responses=UNAUTHORIZED)
 async def logout_all(principal: CurrentPrincipal, auth: AuthServiceDep) -> Response:
     """Revoke every active session of the current user, on all devices."""
     await auth.logout_all(principal)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/me", response_model=CurrentUserResponse, responses=_UNAUTHORIZED)
+@router.get("/me", response_model=CurrentUserResponse, responses=UNAUTHORIZED)
 async def read_current_user(principal: CurrentPrincipal) -> CurrentUserResponse:
     """Return the authenticated user with their current role."""
     return CurrentUserResponse(
