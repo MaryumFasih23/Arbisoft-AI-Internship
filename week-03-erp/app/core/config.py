@@ -66,6 +66,9 @@ class Settings(BaseSettings):
 
     max_failed_login_attempts: int = Field(default=5, ge=1, le=100)
     account_lockout_seconds: int = Field(default=900, ge=1, le=86_400)
+    # Per client address, across all accounts. Generous because an office may share one address.
+    login_throttle_max_failures: int = Field(default=50, ge=1, le=10_000)
+    login_throttle_window_seconds: int = Field(default=900, ge=1, le=86_400)
 
     # Calendar days (attendance, statistics) follow this IANA time zone; timestamps stay in UTC.
     business_timezone: str = "UTC"

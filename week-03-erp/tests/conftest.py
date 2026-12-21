@@ -25,7 +25,8 @@ ADMIN_PASSWORD = "Admin-Password-123!"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # Roles are reference data seeded by the migration, so they survive between tests.
 _MUTABLE_TABLES = (
-    "cleanup_runs, customer_logins, attendance, role_assignments, auth_sessions, users"
+    "login_throttles, cleanup_runs, customer_logins, attendance, role_assignments, "
+    "auth_sessions, users"
 )
 
 SettingsFactory = Callable[..., Settings]

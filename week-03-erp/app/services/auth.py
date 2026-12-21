@@ -8,12 +8,18 @@ from typing import NoReturn
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.exceptions import InvalidCredentialsError, InvalidTokenError, RefreshConflictError
+from app.core.exceptions import (
+    InvalidCredentialsError,
+    InvalidTokenError,
+    RefreshConflictError,
+    TooManyLoginAttemptsError,
+)
 from app.core.passwords import PasswordHasher
 from app.core.tokens import TokenClaims, TokenCodec, TokenType
 from app.models import RoleName, SessionRevocationReason
 from app.repositories import attendance as attendance_repo
 from app.repositories import customer_logins as customer_logins_repo
+from app.repositories import login_throttles as login_throttles_repo
 from app.repositories import sessions as sessions_repo
 from app.repositories import users as users_repo
 from app.repositories.attendance import AttendancePolicy
@@ -52,20 +58,30 @@ class AuthService:
         self._codec = codec
         self._idle_timeout = timedelta(seconds=settings.session_idle_timeout_seconds)
         self._attendance_policy = AttendancePolicy.from_settings(settings)
+        self._throttle_window = timedelta(seconds=settings.login_throttle_window_seconds)
         self._absolute_lifetime = timedelta(seconds=settings.session_absolute_lifetime_seconds)
 
     async def login(self, email: str, password: str, client: ClientInfo) -> TokenPair:
+        if client.ip_address is not None and await login_throttles_repo.is_throttled(
+            self._session,
+            client.ip_address,
+            max_failures=self._settings.login_throttle_max_failures,
+            window=self._throttle_window,
+        ):
+            logger.warning("login refused: too many failures from this client")
+            raise TooManyLoginAttemptsError
         candidate = await users_repo.get_login_candidate(self._session, email)
         # Return the connection while hashing: queued logins must not exhaust the pool.
         await self._session.rollback()
         if candidate is None or candidate.is_locked:
             # Spend the same hashing time as a real check so timing reveals nothing.
             await self._hasher.verify_dummy(password)
+            await self._register_failed_login(client)
             raise InvalidCredentialsError
 
         verification = await self._hasher.verify(candidate.password_hash, password)
         if not verification.is_valid:
-            await self._register_failed_login(candidate.id)
+            await self._register_failed_login(client, candidate.id)
             raise InvalidCredentialsError
         if not candidate.is_active:
             raise InvalidCredentialsError
@@ -198,7 +214,16 @@ class AuthService:
         ):
             logger.info("attendance recorded", extra={"session_id": str(session_id)})
 
-    async def _register_failed_login(self, user_id: uuid.UUID) -> None:
+    async def _register_failed_login(
+        self, client: ClientInfo, user_id: uuid.UUID | None = None
+    ) -> None:
+        if client.ip_address is not None:
+            await login_throttles_repo.record_failure(
+                self._session, client.ip_address, window=self._throttle_window
+            )
+        if user_id is None:
+            await self._session.commit()
+            return
         locked = await users_repo.record_failed_login(
             self._session,
             user_id,

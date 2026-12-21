@@ -28,6 +28,12 @@ class InvalidCredentialsError(_BearerAuthError):
     default_message = "Incorrect email or password"
 
 
+class TooManyLoginAttemptsError(AppError):
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+    code = "too_many_attempts"
+    default_message = "Too many failed sign-in attempts. Please try again later."
+
+
 class InvalidTokenError(_BearerAuthError):
     code = "invalid_token"
     default_message = "The token is invalid, expired or revoked"

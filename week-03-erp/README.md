@@ -124,7 +124,8 @@ See [Inactive-user cleanup](#inactive-user-cleanup) for the rules it follows.
 ### Deployment notes
 
 Behind a reverse proxy, add `--proxy-headers --forwarded-allow-ips=<proxy ip>` so client IP
-addresses recorded on sessions are correct.
+addresses recorded on sessions are correct. This matters for login throttling too: without it every
+user appears to come from the proxy and shares one limit.
 
 Interactive API docs are served at `http://localhost:8000/docs` outside production.
 
@@ -161,7 +162,9 @@ Errors share one envelope: `{"error": {"code", "message", "request_id", "details
   memory use. Logins for unknown emails still run a hash so timing does not reveal which
   accounts exist; all credential failures return the same `401`.
 - **Brute-force protection:** after `MAX_FAILED_LOGIN_ATTEMPTS` consecutive failures the account
-  is locked for `ACCOUNT_LOCKOUT_SECONDS`, enforced atomically in the database.
+  is locked for `ACCOUNT_LOCKOUT_SECONDS`, enforced atomically in the database. Independently, a client
+  address with `LOGIN_THROTTLE_MAX_FAILURES` failed logins across all accounts within
+  `LOGIN_THROTTLE_WINDOW_SECONDS` receives `429`. All instances share both counts.
 - **Tokens:** short-lived JWT access tokens (default 5 minutes) and JWT refresh tokens, signed
   with HMAC and validated for signature, expiry, issuer, audience, type and required claims.
   Tokens carry identity only; the role is read from the database on each request.
@@ -385,6 +388,11 @@ erDiagram
         date login_date "business day"
         boolean is_first_login "unique per user when true"
         uuid session_id FK "nullable"
+    }
+    login_throttles {
+        inet client PK "IPv6 addresses by /64 network"
+        timestamptz window_started_at
+        integer failures
     }
     cleanup_runs {
         bigint id PK
