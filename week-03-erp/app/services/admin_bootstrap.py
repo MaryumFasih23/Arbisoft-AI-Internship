@@ -21,13 +21,13 @@ async def ensure_admin_account(
     settings: Settings,
     hasher: PasswordHasher,
 ) -> None:
-    """Create the configured administrator unless an account with that email exists.
+    """Create the configured administrator unless a primary admin already exists.
 
     Idempotent and safe to run on every instance at startup: the insert uses
-    ON CONFLICT DO NOTHING, so concurrent instances cannot create duplicates. An existing
-    account is never modified, so restarts cannot silently reset a changed password or
-    alter someone's role. Transient connection failures are retried, which is safe
-    precisely because the operation is idempotent.
+    ON CONFLICT DO NOTHING, so concurrent instances cannot create duplicates. Once a primary
+    admin exists the configured credentials are ignored, so restarts cannot reset its password,
+    recreate it after an email change or alter someone's role. Transient connection failures
+    are retried, which is safe precisely because the operation is idempotent.
     """
     for attempt in range(1, settings.admin_bootstrap_max_attempts + 1):
         try:
@@ -51,14 +51,13 @@ async def _ensure_admin_once(
     hasher: PasswordHasher,
 ) -> None:
     async with session_factory() as session:
-        existing = await users_repo.get_user_id_and_role(session, settings.admin_email)
-        if existing is not None:
-            existing_id, existing_role = existing
-            if existing_role is not RoleName.ADMIN:
-                logger.warning(
-                    "configured admin email belongs to a non-admin account; left unchanged",
-                    extra={"user_id": str(existing_id)},
-                )
+        if await users_repo.primary_admin_exists(session):
+            return
+        # Databases created before the flag existed already hold the configured admin.
+        marked_id = await users_repo.mark_primary_admin(session, settings.admin_email)
+        if marked_id is not None:
+            await session.commit()
+            logger.info("primary admin marked", extra={"user_id": str(marked_id)})
             return
 
         # Hash only when an insert is likely, so routine restarts skip the expensive work.
@@ -70,8 +69,14 @@ async def _ensure_admin_once(
             full_name=settings.admin_full_name,
             role=RoleName.ADMIN,
             assigned_by_id=None,
+            is_primary_admin=True,
         )
         await session.commit()
+        primary_admin_ready = created_id is not None or await users_repo.primary_admin_exists(
+            session
+        )
 
     if created_id is not None:
         logger.info("admin account created", extra={"user_id": str(created_id)})
+    elif not primary_admin_ready:
+        logger.warning("configured admin email belongs to a non-admin account; left unchanged")

@@ -17,6 +17,7 @@ class SessionRevocationReason(StrEnum):
     LOGOUT_ALL = "logout_all"
     TOKEN_REUSE = "token_reuse"  # noqa: S105  # enum label, not a credential
     USER_DEACTIVATED = "user_deactivated"
+    ROLE_CHANGED = "role_changed"
 
 
 class AuthSession(Base):

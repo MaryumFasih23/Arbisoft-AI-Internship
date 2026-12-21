@@ -83,6 +83,20 @@ class TestUserConstraints:
             ),
         )
 
+    @pytest.mark.parametrize("change", [{"is_active": False}, {"role_id": 2}])
+    async def test_database_protects_primary_admin(
+        self, db_session: AsyncSession, change: dict[str, object]
+    ) -> None:
+        admin = await create_user(db_session, role=RoleName.ADMIN)
+        await db_session.execute(
+            update(User).where(User.id == admin.id).values(is_primary_admin=True)
+        )
+        await db_session.commit()
+
+        with pytest.raises(IntegrityError):
+            await db_session.execute(update(User).where(User.id == admin.id).values(change))
+        await db_session.rollback()
+
     async def test_rejects_unknown_role(self, db_session: AsyncSession) -> None:
         await _assert_integrity_error(
             db_session,
@@ -108,7 +122,7 @@ class TestRoleAssignmentHistory:
 
         db_session.add_all(
             [
-                RoleAssignment(user_id=user.id, role_id=staff_id),
+                RoleAssignment(user_id=user.id, role_id=staff_id, deactivated_at=func.now()),
                 RoleAssignment(
                     user_id=user.id,
                     role_id=customer_id,
@@ -135,6 +149,16 @@ class TestRoleAssignmentHistory:
         await _assert_integrity_error(
             db_session,
             RoleAssignment(user_id=user.id, role_id=staff_id, previous_role_id=staff_id),
+        )
+
+    async def test_rejects_two_active_roles(self, db_session: AsyncSession) -> None:
+        user = await create_user(db_session)
+        db_session.add(RoleAssignment(user_id=user.id, role_id=user.role_id))
+        await db_session.commit()
+
+        await _assert_integrity_error(
+            db_session,
+            RoleAssignment(user_id=user.id, role_id=await role_id(db_session, RoleName.CUSTOMER)),
         )
 
     async def test_history_prevents_user_deletion(self, db_session: AsyncSession) -> None:

@@ -2,11 +2,12 @@ import uuid
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import case, func, select, update
+from sqlalchemy import case, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Role, RoleAssignment, RoleName, User
+from app.models.role import ADMIN_ROLE_ID
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +61,12 @@ async def record_failed_login(
 
 async def record_successful_login(
     session: AsyncSession, user_id: uuid.UUID, *, new_password_hash: str | None
-) -> None:
+) -> bool:
+    """Update login metadata; return False if the account was deactivated meanwhile.
+
+    The UPDATE locks the user row, so a login and a role change or deactivation of the same
+    account run one after the other and the new session cannot escape revocation.
+    """
     values: dict[str, object] = {
         "last_login_at": func.now(),
         "failed_login_attempts": 0,
@@ -68,20 +74,25 @@ async def record_successful_login(
     }
     if new_password_hash is not None:
         values["password_hash"] = new_password_hash
-    await session.execute(update(User).where(User.id == user_id).values(values))
+    updated_id = await session.scalar(
+        update(User).where(User.id == user_id, User.is_active).values(values).returning(User.id)
+    )
+    return updated_id is not None
 
 
-async def get_user_id_and_role(
-    session: AsyncSession, email: str
-) -> tuple[uuid.UUID, RoleName] | None:
-    row = (
-        await session.execute(
-            select(User.id, Role.name)
-            .join(Role, Role.id == User.role_id)
-            .where(User.email == email)
-        )
-    ).one_or_none()
-    return (row.id, RoleName(row.name)) if row else None
+async def primary_admin_exists(session: AsyncSession) -> bool:
+    return bool(await session.scalar(select(exists().where(User.is_primary_admin))))
+
+
+async def mark_primary_admin(session: AsyncSession, email: str) -> uuid.UUID | None:
+    """Flag an existing active admin account; return None if the email is not one."""
+    user_id: uuid.UUID | None = await session.scalar(
+        update(User)
+        .where(User.email == email, User.role_id == ADMIN_ROLE_ID, User.is_active)
+        .values(is_primary_admin=True)
+        .returning(User.id)
+    )
+    return user_id
 
 
 async def create_user_if_absent(
@@ -92,6 +103,7 @@ async def create_user_if_absent(
     full_name: str,
     role: RoleName,
     assigned_by_id: uuid.UUID | None,
+    is_primary_admin: bool = False,
 ) -> uuid.UUID | None:
     """Insert a user and its first role-history row; return None if the email already exists.
 
@@ -102,8 +114,14 @@ async def create_user_if_absent(
     user_id = (
         await session.execute(
             insert(User)
-            .values(email=email, password_hash=password_hash, full_name=full_name, role_id=role_id)
-            .on_conflict_do_nothing(index_elements=[User.email])
+            .values(
+                email=email,
+                password_hash=password_hash,
+                full_name=full_name,
+                role_id=role_id,
+                is_primary_admin=is_primary_admin,
+            )
+            .on_conflict_do_nothing()
             .returning(User.id)
         )
     ).scalar_one_or_none()

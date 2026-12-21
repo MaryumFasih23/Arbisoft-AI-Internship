@@ -15,6 +15,7 @@ REFRESH_URL = "/api/v1/auth/refresh"
 ME_URL = "/api/v1/auth/me"
 LOGOUT_URL = "/api/v1/auth/logout"
 LOGOUT_ALL_URL = "/api/v1/auth/logout-all"
+USERS_URL = "/api/v1/users"
 
 
 async def role_id(session: AsyncSession, name: RoleName) -> int:

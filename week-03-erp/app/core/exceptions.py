@@ -48,3 +48,23 @@ class PermissionDeniedError(AppError):
     status_code = status.HTTP_403_FORBIDDEN
     code = "permission_denied"
     default_message = "You do not have permission to perform this action"
+
+
+class UserNotFoundError(AppError):
+    status_code = status.HTTP_404_NOT_FOUND
+    code = "user_not_found"
+    default_message = "User not found"
+
+
+class EmailAlreadyRegisteredError(AppError):
+    status_code = status.HTTP_409_CONFLICT
+    code = "email_already_registered"
+    default_message = "An account with this email already exists"
+
+
+class PrimaryAdminProtectedError(AppError):
+    status_code = status.HTTP_403_FORBIDDEN
+    code = "primary_admin_protected"
+    default_message = (
+        "The primary admin cannot be demoted or deactivated, and only it can edit its own details"
+    )

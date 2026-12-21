@@ -11,6 +11,7 @@ from app.core.passwords import PasswordHasher
 from app.core.tokens import TokenCodec
 from app.repositories.sessions import Principal
 from app.services.auth import AuthService
+from app.services.users import UserService
 
 # auto_error=False so missing credentials use our error envelope instead of FastAPI's.
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -54,3 +55,10 @@ async def get_current_principal(
 
 
 CurrentPrincipal = Annotated[Principal, Depends(get_current_principal)]
+
+
+def get_user_service(request: Request, session: DbSession) -> UserService:
+    return UserService(session, request.app.state.password_hasher)
+
+
+UserServiceDep = Annotated[UserService, Depends(get_user_service)]

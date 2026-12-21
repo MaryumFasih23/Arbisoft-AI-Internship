@@ -1,7 +1,7 @@
 import asyncio
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
@@ -32,6 +32,7 @@ async def test_creates_admin_with_role_history(
 
     admin = (await db_session.execute(select(User).where(User.email == ADMIN_EMAIL))).scalar_one()
     assert admin.role_id == await role_id(db_session, RoleName.ADMIN)
+    assert admin.is_primary_admin
     assert (await hasher.verify(admin.password_hash, ADMIN_PASSWORD)).is_valid
     history = (await db_session.execute(select(RoleAssignment))).scalar_one()
     assert history.user_id == admin.id
@@ -67,6 +68,37 @@ async def test_never_modifies_existing_account(
     assert refreshed is not None
     assert refreshed.role_id == await role_id(db_session, RoleName.STAFF)
     assert refreshed.password_hash == existing.password_hash
+
+
+async def test_marks_admin_created_before_the_primary_flag_existed(
+    db_session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    hasher: PasswordHasher,
+) -> None:
+    existing = await create_user(db_session, role=RoleName.ADMIN, email=ADMIN_EMAIL)
+
+    await ensure_admin_account(session_factory, settings, hasher)
+
+    refreshed = await db_session.get(User, existing.id, populate_existing=True)
+    assert refreshed is not None
+    assert refreshed.is_primary_admin
+    assert await _count(db_session, User) == 1
+
+
+async def test_does_not_recreate_admin_after_email_change(
+    db_session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    hasher: PasswordHasher,
+) -> None:
+    await ensure_admin_account(session_factory, settings, hasher)
+    await db_session.execute(update(User).values(email="renamed@example.com"))
+    await db_session.commit()
+
+    await ensure_admin_account(session_factory, settings, hasher)
+
+    assert await _count(db_session, User) == 1
 
 
 async def test_gives_up_after_bounded_retries_when_database_unreachable(
