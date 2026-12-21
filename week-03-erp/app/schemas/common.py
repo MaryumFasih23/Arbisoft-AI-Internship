@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
 MAX_OFFSET = 100_000
+EARLIEST_DATE = date(2000, 1, 1)
 
 
 class Page[Item](BaseModel):
@@ -28,8 +29,8 @@ class DateRangeParams(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    date_from: date | None = None
-    date_to: date | None = None
+    date_from: date | None = Field(default=None, ge=EARLIEST_DATE)
+    date_to: date | None = Field(default=None, ge=EARLIEST_DATE)
 
     @model_validator(mode="after")
     def _require_ordered_dates(self) -> Self:

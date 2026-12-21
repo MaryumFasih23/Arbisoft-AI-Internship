@@ -11,8 +11,9 @@ from app.core.config import Settings
 from app.core.exceptions import InvalidCredentialsError, InvalidTokenError, RefreshConflictError
 from app.core.passwords import PasswordHasher
 from app.core.tokens import TokenClaims, TokenCodec, TokenType
-from app.models import SessionRevocationReason
+from app.models import RoleName, SessionRevocationReason
 from app.repositories import attendance as attendance_repo
+from app.repositories import customer_logins as customer_logins_repo
 from app.repositories import sessions as sessions_repo
 from app.repositories import users as users_repo
 from app.repositories.attendance import AttendancePolicy
@@ -70,9 +71,10 @@ class AuthService:
             raise InvalidCredentialsError
 
         new_hash = await self._hasher.hash(password) if verification.needs_rehash else None
-        if not await users_repo.record_successful_login(
+        role = await users_repo.record_successful_login(
             self._session, candidate.id, new_password_hash=new_hash
-        ):
+        )
+        if role is None:
             raise InvalidCredentialsError
         now = datetime.now(UTC)
         session_id, refresh_jti = uuid.uuid4(), uuid.uuid4()
@@ -87,6 +89,13 @@ class AuthService:
             user_agent=client.user_agent,
             ip_address=client.ip_address,
         )
+        if role is RoleName.CUSTOMER:
+            await customer_logins_repo.record_login(
+                self._session,
+                user_id=candidate.id,
+                session_id=session_id,
+                timezone=self._settings.business_timezone,
+            )
         await self._session.commit()
         logger.info(
             "login succeeded", extra={"user_id": str(candidate.id), "session_id": str(session_id)}
