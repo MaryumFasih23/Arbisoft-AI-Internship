@@ -60,7 +60,8 @@ git-ignored and must never be committed.
 
 On startup every instance ensures the administrator from `ADMIN_EMAIL` / `ADMIN_PASSWORD` exists.
 This is idempotent and safe with many instances; an existing account is never modified, so change
-the admin password through the application rather than the environment.
+its details through the API rather than the environment. That account is flagged as the
+**primary admin**: nobody can demote or deactivate it, and only it can edit its own details.
 
 ### Database migrations
 
@@ -92,6 +93,16 @@ Interactive API docs are served at `http://localhost:8000/docs` outside producti
 | `POST /api/v1/auth/logout` | Revoke the current session |
 | `POST /api/v1/auth/logout-all` | Revoke every session of the current user |
 | `GET /api/v1/auth/me` | Current user and role |
+| `POST /api/v1/users` | Admin: create a user with a role |
+| `GET /api/v1/users` | Admin: list users; filter by `role`, `is_active`, `search` |
+| `GET /api/v1/users/{id}` | Admin: view a user |
+| `PATCH /api/v1/users/{id}` | Admin: update email or full name |
+| `PUT /api/v1/users/{id}/role` | Admin: assign a role |
+| `PUT /api/v1/users/{id}/status` | Admin: activate or deactivate an account |
+| `GET /api/v1/users/{id}/role-history` | Admin: every role the user has held |
+
+List endpoints accept `limit` (1-100, default 20) and `offset`, and return
+`{"items", "total", "limit", "offset"}`.
 
 Errors share one envelope: `{"error": {"code", "message", "request_id", "details?"}}`.
 
@@ -117,6 +128,22 @@ Errors share one envelope: `{"error": {"code", "message", "request_id", "details
   refresh token after that revokes the whole session (token theft detection).
 - **Authorisation:** `require_roles(RoleName.ADMIN, ...)` builds a reusable dependency that
   returns `403` for other roles.
+
+## User and role management
+
+- **Role changes are atomic.** One transaction locks the user row, closes the active history
+  entry, opens the new one, updates the user and revokes their sessions. Concurrent changes to
+  the same user run one after the other; repeating an assignment changes nothing.
+- **No outdated permissions.** After a role change or deactivation every existing session stops
+  working and the user must log in again. A login racing with either change waits for the same
+  row lock, so it cannot slip a session past the revocation.
+- **History** entries carry the role, previous role, responsible admin (null for the system) and
+  the period the role was active: `assigned_at` (activation) to `deactivated_at` (null while
+  active).
+- **There is no delete endpoint.** Accounts are deactivated, which preserves their history.
+- `search` matches any part of the email or full name through a trigram index (`pg_trgm`, created
+  by the migrations; the database owner may create it without superuser rights).
+
 ## Database design
 
 ```mermaid
@@ -144,6 +171,7 @@ erDiagram
         varchar full_name
         smallint role_id FK
         boolean is_active
+        boolean is_primary_admin "at most one"
         smallint failed_login_attempts
         timestamptz locked_until
         timestamptz last_login_at
@@ -157,6 +185,7 @@ erDiagram
         smallint previous_role_id FK "nullable"
         uuid assigned_by_id FK "nullable = system"
         timestamptz assigned_at
+        timestamptz deactivated_at "null = active, one per user"
     }
     auth_sessions {
         uuid id PK
@@ -194,6 +223,10 @@ Key decisions:
 - **Current role plus history.** `users.role_id` holds the current role for a single indexed lookup
   on each request. `role_assignments` is an append-only log (previous role, new role, actor,
   timestamp) written in the same transaction as every role change.
+- **One active role.** A partial unique index allows a single `role_assignments` row without
+  `deactivated_at` per user, so role periods cannot overlap.
+- **Primary admin.** A check constraint keeps it active and in the admin role, and a partial unique
+  index allows only one, whatever the application does.
 - **History is preserved.** Foreign keys from history tables (`role_assignments`, `attendance`,
   `customer_logins`) use `ON DELETE RESTRICT`. Sessions are operational data and cascade with
   their user; history rows keep their data with `session_id` set to `NULL` when a session is purged.
