@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.core.config import Settings
+from app.db.url import connection_options
 
 
 def create_engine(settings: Settings) -> AsyncEngine:
@@ -14,8 +15,9 @@ def create_engine(settings: Settings) -> AsyncEngine:
     Server-side timeouts protect the database from runaway queries and from connections
     left idle inside an open transaction, which would otherwise hold locks indefinitely.
     """
+    url, connect_args = connection_options(str(settings.database_url))
     return create_async_engine(
-        str(settings.database_url),
+        url,
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
         pool_timeout=settings.db_pool_timeout_seconds,
@@ -24,6 +26,7 @@ def create_engine(settings: Settings) -> AsyncEngine:
         # Statement parameters include password hashes and emails; keep them out of error logs.
         hide_parameters=True,
         connect_args={
+            **connect_args,
             "timeout": settings.db_connect_timeout_seconds,
             "server_settings": {
                 "application_name": "arbisoft-erp-api",

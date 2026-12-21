@@ -100,8 +100,8 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def _require_async_driver(cls, value: PostgresDsn) -> PostgresDsn:
-        if value.scheme != "postgresql+asyncpg":
-            raise ValueError("DATABASE_URL must use the 'postgresql+asyncpg' scheme")
+        if value.scheme not in {"postgresql", "postgres", "postgresql+asyncpg"}:
+            raise ValueError("DATABASE_URL must start with 'postgresql://' (asyncpg is the driver)")
         return value
 
     @field_validator("cors_allowed_origins", mode="before")
