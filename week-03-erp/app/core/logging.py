@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import sys
 from contextvars import ContextVar
 from datetime import UTC, datetime
@@ -18,6 +19,8 @@ _SENSITIVE_KEYS: Final = frozenset(
     {"password", "token", "access_token", "refresh_token", "authorization", "secret", "cookie"}
 )
 _REDACTED: Final = "[REDACTED]"
+# PostgreSQL quotes rejected values, sometimes the whole row, in the detail line of an error.
+_DATABASE_DETAIL: Final = re.compile(r"^DETAIL: .*$", re.MULTILINE)
 
 
 class JsonFormatter(logging.Formatter):
@@ -37,7 +40,8 @@ class JsonFormatter(logging.Formatter):
             if key not in _RESERVED_ATTRS and not key.startswith("_"):
                 payload[key] = _REDACTED if key.lower() in _SENSITIVE_KEYS else value
         if record.exc_info:
-            payload["exception"] = self.formatException(record.exc_info)
+            exception = self.formatException(record.exc_info)
+            payload["exception"] = _DATABASE_DETAIL.sub(f"DETAIL: {_REDACTED}", exception)
         return json.dumps(payload, default=str)
 
 

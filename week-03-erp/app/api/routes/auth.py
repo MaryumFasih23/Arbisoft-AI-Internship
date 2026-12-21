@@ -96,7 +96,16 @@ def _cookie_token(request: Request, settings: Settings) -> str:
     return token
 
 
-@router.post("/login", response_model=TokenResponse, responses=UNAUTHORIZED)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    responses={
+        **UNAUTHORIZED,
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "description": "Too many failed logins from this client address"
+        },
+    },
+)
 async def login(
     payload: LoginRequest,
     request: Request,

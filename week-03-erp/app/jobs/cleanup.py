@@ -9,13 +9,17 @@ import asyncio
 import logging
 import signal
 import sys
+from datetime import datetime, timedelta
 from typing import Final
+
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
-from app.db.session import create_engine
+from app.db.session import create_engine, create_session_factory
 from app.jobs.scheduler import Schedule, run_on_schedule
-from app.services.cleanup import InactiveUserCleanup
+from app.repositories import login_throttles as login_throttles_repo
+from app.services.cleanup import CleanupResult, InactiveUserCleanup
 
 logger = logging.getLogger(__name__)
 
@@ -29,17 +33,32 @@ async def _main(command: str, settings: Settings) -> None:
     )
     try:
         cleanup = InactiveUserCleanup(engine, settings)
+
+        async def run(scheduled_for: datetime | None = None) -> CleanupResult:
+            result = await cleanup.run(scheduled_for)
+            await _delete_expired_throttles(engine, settings)
+            return result
+
         if command == "run":
-            await cleanup.run()
+            await run()
         else:
             await run_on_schedule(
-                cleanup.run,
+                run,
                 Schedule.from_settings(settings),
                 retry_seconds=settings.cleanup_retry_seconds,
                 stop=_stop_on_termination(),
             )
     finally:
         await engine.dispose()
+
+
+async def _delete_expired_throttles(engine: AsyncEngine, settings: Settings) -> None:
+    """Housekeeping: ended login-throttle windows have no effect and would only pile up."""
+    async with create_session_factory(engine)() as session:
+        await login_throttles_repo.delete_expired(
+            session, window=timedelta(seconds=settings.login_throttle_window_seconds)
+        )
+        await session.commit()
 
 
 def _stop_on_termination() -> asyncio.Event:

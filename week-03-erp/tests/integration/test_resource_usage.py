@@ -61,8 +61,8 @@ async def test_login_and_refresh_query_budgets(
         response = await client.post(REFRESH_URL, json={"refresh_token": tokens["refresh_token"]})
 
     assert response.status_code == 200
-    # Login: load credentials, insert session, update login metadata.
-    assert len(login_statements) == 3
+    # Login: check throttle, load credentials, update login metadata, insert session.
+    assert len(login_statements) == 4
     # Refresh: one compare-and-swap UPDATE ... RETURNING.
     assert len(refresh_statements) == 1
 
@@ -75,7 +75,7 @@ async def test_customer_login_adds_a_single_query(
     with count_queries(app.state.engine) as statements:
         await login(client, customer.email)
 
-    assert len(statements) == 4
+    assert len(statements) == 5
 
 
 @pytest.mark.parametrize("report", ["customers", "attendance"])
