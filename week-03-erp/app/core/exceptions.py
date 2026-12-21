@@ -62,6 +62,12 @@ class EmailAlreadyRegisteredError(AppError):
     default_message = "An account with this email already exists"
 
 
+class InvalidDateRangeError(AppError):
+    status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+    code = "invalid_date_range"
+    default_message = "The date range is not valid"
+
+
 class PrimaryAdminProtectedError(AppError):
     status_code = status.HTTP_403_FORBIDDEN
     code = "primary_admin_protected"

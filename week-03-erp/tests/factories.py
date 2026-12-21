@@ -18,6 +18,7 @@ LOGOUT_URL = "/api/v1/auth/logout"
 LOGOUT_ALL_URL = "/api/v1/auth/logout-all"
 USERS_URL = "/api/v1/users"
 ATTENDANCE_URL = "/api/v1/attendance"
+ANALYTICS_URL = "/api/v1/analytics"
 
 
 async def role_id(session: AsyncSession, name: RoleName) -> int:

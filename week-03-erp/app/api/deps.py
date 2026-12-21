@@ -10,6 +10,7 @@ from app.core.exceptions import NotAuthenticatedError
 from app.core.passwords import PasswordHasher
 from app.core.tokens import TokenCodec
 from app.repositories.sessions import Principal
+from app.services.analytics import AnalyticsService
 from app.services.auth import AuthService
 from app.services.users import UserService
 
@@ -62,3 +63,10 @@ def get_user_service(request: Request, session: DbSession) -> UserService:
 
 
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+
+
+def get_analytics_service(session: DbSession, settings: SettingsDep) -> AnalyticsService:
+    return AnalyticsService(session, settings)
+
+
+AnalyticsServiceDep = Annotated[AnalyticsService, Depends(get_analytics_service)]
