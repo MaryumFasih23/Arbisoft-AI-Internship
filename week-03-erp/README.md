@@ -101,6 +101,8 @@ Interactive API docs are served at `http://localhost:8000/docs` outside producti
 | `PUT /api/v1/users/{id}/status` | Admin: activate or deactivate an account |
 | `GET /api/v1/users/{id}/role-history` | Admin: every role the user has held |
 | `GET /api/v1/attendance` | Admin: attendance; filter by `employee_id`, `date_from`, `date_to` |
+| `GET /api/v1/analytics/customers` | Admin: total logins, unique and new customers, per day and overall |
+| `GET /api/v1/analytics/attendance` | Admin: attendance records and employees, per day and overall |
 
 List endpoints accept `limit` (1-100, default 20) and `offset`, and return
 `{"items", "total", "limit", "offset"}`.
@@ -166,6 +168,36 @@ NOTHING` run, so normal requests cost no extra query and any number of instances
 - With several sessions open, the first one to qualify earns the day's record.
 - Days follow `BUSINESS_TIMEZONE`. The day is the one on which the 30-minute mark was reached, so a
   session started at 23:45 counts for the next day. One session earns at most one record.
+
+## Customer analytics
+
+Every successful customer login adds one `customer_logins` row in the login transaction. Creating
+an account, failed logins and token refreshes are not logins.
+
+| Figure | Meaning |
+| --- | --- |
+| `total_logins` | Every successful login |
+| `unique_customers` | Distinct customers who logged in, however often |
+| `new_customers` | Customers whose first-ever login falls in the period |
+
+Both reports accept `date_from` and `date_to` (inclusive, at most 366 days; default: the last 30
+days) and return `{"timezone", "date_from", "date_to", "summary", "days"}`. `days` lists every day,
+with zeros where nothing happened. `summary` covers the whole range: a customer active on three
+days counts once, so its unique count is not the sum of the daily ones.
+
+- **One query per report.** PostgreSQL aggregates days and range together with `GROUPING SETS`;
+  the application never loads individual logins.
+- **First logins cannot be double-counted.** Logins of one account run one at a time behind the
+  user row lock, and a partial unique index allows a single first login per customer.
+- **History is stable.** Rows are never updated and reports do not look at current roles, so role
+  changes do not alter past figures.
+
+**Assumptions**
+
+- *New* means the first login as a customer. Someone who returns to the customer role after another
+  role is not new again; logins made under other roles are not customer logins.
+- `BUSINESS_TIMEZONE` is applied when a login or attendance is recorded. Choose it before going live:
+  changing it later affects new records only.
 
 ## Database design
 
@@ -234,10 +266,10 @@ erDiagram
     customer_logins {
         bigint id PK
         uuid user_id FK
-        date login_date "UK with user_id"
+        timestamptz logged_in_at
+        date login_date "business day"
         boolean is_first_login "unique per user when true"
         uuid session_id FK "nullable"
-        timestamptz first_logged_in_at
     }
 ```
 
@@ -253,11 +285,11 @@ Key decisions:
 - **History is preserved.** Foreign keys from history tables (`role_assignments`, `attendance`,
   `customer_logins`) use `ON DELETE RESTRICT`. Sessions are operational data and cascade with
   their user; history rows keep their data with `session_id` set to `NULL` when a session is purged.
-- **Duplicates are impossible, not just unlikely.** `UNIQUE (user_id, attendance_date)` and
-  `UNIQUE (user_id, login_date)` let concurrent instances insert with `ON CONFLICT DO NOTHING`.
-  A partial unique index allows exactly one `is_first_login` row per customer.
-- **Bounded growth.** `customer_logins` stores one row per customer per day rather than every
-  login, so daily unique-customer counts are index range scans.
+- **Duplicates are impossible, not just unlikely.** `UNIQUE (user_id, attendance_date)`
+  lets concurrent instances insert with `ON CONFLICT DO NOTHING`. A partial unique
+  index allows exactly one `is_first_login` row per customer.
+- **Covering index for statistics.** The `customer_logins` index on `(login_date, user_id)` includes
+  `is_first_login`, so reports read only the index entries of the requested days.
 - **Indexes follow query patterns:** active sessions per user (partial index on
   `revoked_at IS NULL`), expired-session purge (`expires_at`), daily statistics (`attendance_date`,
   `login_date`), inactive-user cleanup (`last_login_at`) and per-user role history.

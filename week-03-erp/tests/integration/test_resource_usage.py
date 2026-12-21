@@ -5,12 +5,22 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
+import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from tests.factories import LOGIN_URL, ME_URL, REFRESH_URL, bearer, create_account, login
+from app.models import RoleName
+from tests.factories import (
+    ANALYTICS_URL,
+    LOGIN_URL,
+    ME_URL,
+    REFRESH_URL,
+    bearer,
+    create_account,
+    login,
+)
 
 
 @contextmanager
@@ -55,6 +65,29 @@ async def test_login_and_refresh_query_budgets(
     assert len(login_statements) == 3
     # Refresh: one compare-and-swap UPDATE ... RETURNING.
     assert len(refresh_statements) == 1
+
+
+async def test_customer_login_adds_a_single_query(
+    app: FastAPI, client: AsyncClient, db_session: AsyncSession
+) -> None:
+    customer = await create_account(db_session, app.state.password_hasher, role=RoleName.CUSTOMER)
+
+    with count_queries(app.state.engine) as statements:
+        await login(client, customer.email)
+
+    assert len(statements) == 4
+
+
+@pytest.mark.parametrize("report", ["customers", "attendance"])
+async def test_analytics_report_uses_a_single_aggregate_query(
+    app: FastAPI, client: AsyncClient, admin_headers: dict[str, str], report: str
+) -> None:
+    with count_queries(app.state.engine) as statements:
+        response = await client.get(f"{ANALYTICS_URL}/{report}", headers=admin_headers)
+
+    assert response.status_code == 200
+    # One query authenticates the admin, one builds the report.
+    assert len(statements) == 2
 
 
 async def test_connections_are_returned_to_pool_after_success_and_failure(
