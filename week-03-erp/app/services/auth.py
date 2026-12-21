@@ -158,7 +158,7 @@ class AuthService:
 
     async def logout_all(self, principal: Principal) -> None:
         revoked = await sessions_repo.revoke_user_sessions(
-            self._session, principal.user_id, SessionRevocationReason.LOGOUT_ALL
+            self._session, [principal.user_id], SessionRevocationReason.LOGOUT_ALL
         )
         await self._session.commit()
         logger.info(

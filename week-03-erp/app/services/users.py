@@ -105,7 +105,7 @@ class UserService:
             assigned_by_id=actor.user_id,
         )
         await sessions_repo.revoke_user_sessions(
-            self._session, user_id, SessionRevocationReason.ROLE_CHANGED
+            self._session, [user_id], SessionRevocationReason.ROLE_CHANGED
         )
         updated = await self._commit(user_id)
         logger.info(
@@ -134,7 +134,7 @@ class UserService:
         await management_repo.update_user(self._session, user_id, changes)
         if not is_active:
             await sessions_repo.revoke_user_sessions(
-                self._session, user_id, SessionRevocationReason.USER_DEACTIVATED
+                self._session, [user_id], SessionRevocationReason.USER_DEACTIVATED
             )
         updated = await self._commit(user_id)
         logger.info(

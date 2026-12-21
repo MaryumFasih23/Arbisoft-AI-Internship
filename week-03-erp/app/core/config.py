@@ -1,3 +1,4 @@
+from datetime import time, timedelta
 from enum import StrEnum
 from functools import lru_cache
 from typing import Annotated, Literal, Self
@@ -71,6 +72,13 @@ class Settings(BaseSettings):
     # Continuous authenticated time after which a staff session earns attendance.
     attendance_threshold_seconds: int = Field(default=1800, ge=60, le=86_400)
 
+    # Daily removal of inactive users, run by the separate cleanup process (app.jobs.cleanup).
+    inactive_user_threshold_days: int = Field(default=7, ge=1, le=3650)
+    cleanup_time_utc: time = time(2, 0)
+    cleanup_interval_hours: int = Field(default=24, ge=1, le=168)
+    cleanup_batch_size: int = Field(default=500, ge=1, le=5000)
+    cleanup_retry_seconds: int = Field(default=300, ge=1, le=3600)
+
     # Argon2id cost parameters (defaults follow the RFC 9106 low-memory profile).
     password_hash_time_cost: int = Field(default=3, ge=1, le=10)
     password_hash_memory_cost_kib: int = Field(default=65_536, ge=1024, le=1_048_576)
@@ -110,6 +118,13 @@ class Settings(BaseSettings):
             raise ValueError("BUSINESS_TIMEZONE must be an IANA time zone such as 'Asia/Karachi'")
         return value
 
+    @field_validator("cleanup_time_utc")
+    @classmethod
+    def _require_plain_time(cls, value: time) -> time:
+        if value.tzinfo is not None:
+            raise ValueError("CLEANUP_TIME_UTC is always UTC; write it without an offset")
+        return value
+
     @model_validator(mode="after")
     def _validate_durations(self) -> Self:
         if self.access_token_ttl_seconds > self.session_idle_timeout_seconds:
@@ -124,9 +139,19 @@ class Settings(BaseSettings):
             raise ValueError(
                 "ATTENDANCE_THRESHOLD_SECONDS must be below SESSION_ABSOLUTE_LIFETIME_SECONDS"
             )
+        # A session that can still be refreshed must always count as recent activity. The cleanup
+        # relies on this to never race with a refresh.
+        if self.session_idle_timeout_seconds >= self.inactive_user_threshold.total_seconds():
+            raise ValueError(
+                "SESSION_IDLE_TIMEOUT_SECONDS must be shorter than INACTIVE_USER_THRESHOLD_DAYS"
+            )
         if self.is_production and not self.refresh_cookie_secure:
             raise ValueError("REFRESH_COOKIE_SECURE must stay enabled in production")
         return self
+
+    @property
+    def inactive_user_threshold(self) -> timedelta:
+        return timedelta(days=self.inactive_user_threshold_days)
 
     @property
     def is_production(self) -> bool:
