@@ -11,6 +11,7 @@ and a single-page React frontend.
   minutes.
 - **Customers** see their account; their logins feed the statistics.
 - **Sessions** end after 10 minutes without a refresh and can be revoked at any time.
+- **Cleanup** removes accounts without activity for seven days, once a day, and keeps their history.
 
 ## Tech stack
 
@@ -34,6 +35,7 @@ app/
   repositories/ # SQL queries, returning lightweight immutable records
   schemas/      # Pydantic request and response models
   services/     # use cases and transaction boundaries (authentication, admin bootstrap)
+  jobs/         # processes that run beside the API: the inactive-user cleanup
   main.py       # application factory
 migrations/     # Alembic migration scripts
 scripts/        # operational tooling (load testing)
@@ -109,6 +111,15 @@ Open `http://localhost:5173` and sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`
 
 For production, run `npm run build`, serve `frontend/dist` over HTTPS and forward `/api` to the API
 from the **same origin**, which keeps the refresh cookie first-party and needs no CORS settings.
+
+### Running the inactive-user cleanup
+
+```bash
+python -m app.jobs.cleanup schedule   # keep running; cleans up at the configured time
+python -m app.jobs.cleanup run        # clean up once, now
+```
+
+See [Inactive-user cleanup](#inactive-user-cleanup) for the rules it follows.
 
 ### Deployment notes
 
@@ -252,6 +263,55 @@ days counts once, so its unique count is not the sum of the daily ones.
 - `BUSINESS_TIMEZONE` is applied when a login or attendance is recorded. Choose it before going live:
   changing it later affects new records only.
 
+## Inactive-user cleanup
+
+A user without activity for `INACTIVE_USER_THRESHOLD_DAYS` (default 7) is removed.
+
+- **Activity** is the latest of: account creation, reactivation by an admin, login, and session
+  refresh. Any other request can follow the last of these by `ACCESS_TOKEN_TTL_SECONDS` at most,
+  so it does not need separate tracking.
+- **Boundary:** exactly seven days without activity counts as inactive; one microsecond less does not.
+  All comparisons use the UTC database clock.
+- **Never logged in:** the seven days start when the account is created.
+- **Deactivated accounts** are removed by the same rule.
+- **The primary admin** is never removed. The query excludes it and a check constraint forbids it.
+
+### Removal is a soft deletion
+
+The assignment asks for inactive users to be deleted. Attendance, customer logins and role history
+refer to their user, and past figures must stay correct, so deleting the row would destroy records
+that have to be kept. Instead, removal sets `users.deleted_at`, deactivates the account and revokes
+its sessions in one transaction. A removed user:
+
+- cannot log in, and existing tokens stop working immediately;
+- is missing from user lists and cannot be viewed, edited or reactivated through the API;
+- still appears by name in attendance and role history, and still counts in past statistics;
+- frees the email address, so a returning person gets a new account with its own history.
+
+There is no permanent deletion. Personal data of removed users is therefore retained; if a retention
+policy requires erasure, the name and email of the row can be anonymised without affecting history.
+
+### Scheduling
+
+The job is a separate process, so API workers never run it. `schedule` acts at `CLEANUP_TIME_UTC`
+(default 02:00) and every `CLEANUP_INTERVAL_HOURS` (default 24). A time missed while no scheduler was
+up is caught up at the next start. An external scheduler such as cron can call `run` instead.
+
+- **One execution per scheduled time:** any number of schedulers may run. Each scheduled time is a
+  unique row in `cleanup_runs`, and a PostgreSQL advisory lock prevents overlapping runs; it is
+  released automatically if the process dies, and another attempt then takes over.
+- **Bounded batches:** `CLEANUP_BATCH_SIZE` users (default 500) per transaction, found through an
+  index. After a failure the finished batches stay, the current one is rolled back, and the scheduler
+  tries again after `CLEANUP_RETRY_SECONDS`.
+- **A user who becomes active is kept:** a login locks the user row. The cleanup skips locked rows and
+  re-checks a row that changed; a login that arrives after the removal is refused.
+- **Repeatable:** removed users are never selected again, so running it twice changes nothing.
+- **Audit:** every run is stored with its status, cut-off and count, and logged as structured JSON.
+
+Existing accounts get a full seven days from the migration that introduces the cleanup. On a
+development laptop, removing 10,100 users with 60,600 sessions out of 50,500 users took 3 to 5
+seconds.
+
 ## Database design
 
 ```mermaid
@@ -274,7 +334,7 @@ erDiagram
     }
     users {
         uuid id PK
-        varchar email UK "lower-case enforced"
+        varchar email "lower-case, unique among existing users"
         varchar password_hash
         varchar full_name
         smallint role_id FK
@@ -283,6 +343,8 @@ erDiagram
         smallint failed_login_attempts
         timestamptz locked_until
         timestamptz last_login_at
+        timestamptz activated_at "creation or last reactivation"
+        timestamptz deleted_at "null while the account exists"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -324,6 +386,16 @@ erDiagram
         boolean is_first_login "unique per user when true"
         uuid session_id FK "nullable"
     }
+    cleanup_runs {
+        bigint id PK
+        timestamptz scheduled_for UK "null for manual runs"
+        varchar status "running, completed, failed"
+        timestamptz inactive_since
+        integer removed_users
+        timestamptz started_at
+        timestamptz finished_at
+        varchar error_type
+    }
 ```
 
 Key decisions:
@@ -335,6 +407,8 @@ Key decisions:
   `deactivated_at` per user, so role periods cannot overlap.
 - **Primary admin.** A check constraint keeps it active and in the admin role, and a partial unique
   index allows only one, whatever the application does.
+- **Removed users stay as rows.** `deleted_at` marks them, emails are unique among existing accounts
+  only (partial index), and a check constraint keeps a removed account inactive.
 - **History is preserved.** Foreign keys from history tables (`role_assignments`, `attendance`,
   `customer_logins`) use `ON DELETE RESTRICT`. Sessions are operational data and cascade with
   their user; history rows keep their data with `session_id` set to `NULL` when a session is purged.
@@ -345,7 +419,7 @@ Key decisions:
   `is_first_login`, so reports read only the index entries of the requested days.
 - **Indexes follow query patterns:** active sessions per user (partial index on
   `revoked_at IS NULL`), expired-session purge (`expires_at`), daily statistics (`attendance_date`,
-  `login_date`), inactive-user cleanup (`last_login_at`) and per-user role history.
+  `login_date`), inactive-user cleanup (latest sign-in, and last refresh per user) and per-user role history.
 - **Integrity in the database.** Check constraints enforce lower-case emails, non-blank names,
   consistent revocation fields, valid revocation reasons and idle expiry within absolute expiry.
 - All timestamps are `TIMESTAMPTZ` and every connection runs with `timezone = UTC`.
