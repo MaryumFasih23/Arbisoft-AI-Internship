@@ -28,7 +28,7 @@ async def get_login_candidate(session: AsyncSession, email: str) -> LoginCandida
                 User.password_hash,
                 User.is_active,
                 func.coalesce(User.locked_until > func.now(), False).label("is_locked"),
-            ).where(User.email == email)
+            ).where(User.email == email, User.deleted_at.is_(None))
         )
     ).one_or_none()
     return LoginCandidate(*row) if row else None

@@ -2,6 +2,7 @@ import logging
 import uuid
 from typing import Final
 
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -104,7 +105,7 @@ class UserService:
             assigned_by_id=actor.user_id,
         )
         await sessions_repo.revoke_user_sessions(
-            self._session, user_id, SessionRevocationReason.ROLE_CHANGED
+            self._session, [user_id], SessionRevocationReason.ROLE_CHANGED
         )
         updated = await self._commit(user_id)
         logger.info(
@@ -126,10 +127,14 @@ class UserService:
             return user
         if user.is_primary_admin:
             raise PrimaryAdminProtectedError
-        await management_repo.update_user(self._session, user_id, {"is_active": is_active})
+        changes: dict[str, object] = {"is_active": is_active}
+        if is_active:
+            # Otherwise the next cleanup would remove a long-inactive account straight away.
+            changes["activated_at"] = func.now()
+        await management_repo.update_user(self._session, user_id, changes)
         if not is_active:
             await sessions_repo.revoke_user_sessions(
-                self._session, user_id, SessionRevocationReason.USER_DEACTIVATED
+                self._session, [user_id], SessionRevocationReason.USER_DEACTIVATED
             )
         updated = await self._commit(user_id)
         logger.info(
@@ -145,7 +150,9 @@ class UserService:
     async def role_history(
         self, user_id: uuid.UUID, *, limit: int, offset: int
     ) -> tuple[list[RoleHistoryRecord], int]:
-        await self.get(user_id)
+        # History outlives the account, so it stays readable after removal.
+        if not await management_repo.user_ever_existed(self._session, user_id):
+            raise UserNotFoundError
         return await role_history_repo.list_role_history(
             self._session, user_id, limit=limit, offset=offset
         )

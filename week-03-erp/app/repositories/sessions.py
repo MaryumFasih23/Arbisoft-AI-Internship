@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from ipaddress import IPv4Address, IPv6Address
@@ -199,12 +200,12 @@ async def revoke_session(
 
 
 async def revoke_user_sessions(
-    session: AsyncSession, user_id: uuid.UUID, reason: SessionRevocationReason
+    session: AsyncSession, user_ids: Sequence[uuid.UUID], reason: SessionRevocationReason
 ) -> int:
     # Served by the partial index on user_id WHERE revoked_at IS NULL.
     result = await session.execute(
         update(AuthSession)
-        .where(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None))
+        .where(AuthSession.user_id.in_(user_ids), AuthSession.revoked_at.is_(None))
         .values(revoked_at=func.now(), revoked_reason=reason)
     )
     return int(getattr(result, "rowcount", 0))
