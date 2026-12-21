@@ -100,6 +100,7 @@ Interactive API docs are served at `http://localhost:8000/docs` outside producti
 | `PUT /api/v1/users/{id}/role` | Admin: assign a role |
 | `PUT /api/v1/users/{id}/status` | Admin: activate or deactivate an account |
 | `GET /api/v1/users/{id}/role-history` | Admin: every role the user has held |
+| `GET /api/v1/attendance` | Admin: attendance; filter by `employee_id`, `date_from`, `date_to` |
 
 List endpoints accept `limit` (1-100, default 20) and `offset`, and return
 `{"items", "total", "limit", "offset"}`.
@@ -143,6 +144,28 @@ Errors share one envelope: `{"error": {"code", "message", "request_id", "details
 - **There is no delete endpoint.** Accounts are deactivated, which preserves their history.
 - `search` matches any part of the email or full name through a trigram index (`pg_trgm`, created
   by the migrations; the database owner may create it without superuser rights).
+
+## Employee attendance
+
+Staff earn one attendance record per day after 30 continuous minutes (`ATTENDANCE_THRESHOLD_SECONDS`)
+in one authenticated session. Nobody marks it manually and there are no per-user timers.
+
+**How it works.** Each authenticated request and each token refresh already reads the session row.
+The same query also reports whether the session belongs to staff, started at least 30 minutes ago
+(database clock) and has no record for its day. Only then does an `INSERT ... ON CONFLICT DO
+NOTHING` run, so normal requests cost no extra query and any number of instances can do this safely.
+
+**Assumptions**
+
+- *Continuous* means one session that never lapsed: a refresh keeps the original start time, while
+  expiry (10 minutes without a refresh), logout, deactivation or a role change ends the period. The
+  next login starts from zero, and separate sessions are never added together.
+- Attendance needs evidence of activity at or after the 30-minute mark: a request or a refresh. A
+  client that stays signed in refreshes at least every 10 minutes, so the record appears within one
+  refresh interval. A session that goes silent before the mark does not count.
+- With several sessions open, the first one to qualify earns the day's record.
+- Days follow `BUSINESS_TIMEZONE`. The day is the one on which the 30-minute mark was reached, so a
+  session started at 23:45 counts for the next day. One session earns at most one record.
 
 ## Database design
 
@@ -204,7 +227,7 @@ erDiagram
     attendance {
         bigint id PK
         uuid user_id FK
-        date attendance_date "UK with user_id"
+        date attendance_date "business day, UK with user_id"
         uuid session_id FK "nullable"
         timestamptz marked_at
     }

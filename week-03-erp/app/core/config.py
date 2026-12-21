@@ -1,6 +1,7 @@
 from enum import StrEnum
 from functools import lru_cache
 from typing import Annotated, Literal, Self
+from zoneinfo import available_timezones
 
 from pydantic import EmailStr, Field, PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -60,6 +61,11 @@ class Settings(BaseSettings):
     max_failed_login_attempts: int = Field(default=5, ge=1, le=100)
     account_lockout_seconds: int = Field(default=900, ge=1, le=86_400)
 
+    # Calendar days (attendance, statistics) follow this IANA time zone; timestamps stay in UTC.
+    business_timezone: str = "UTC"
+    # Continuous authenticated time after which a staff session earns attendance.
+    attendance_threshold_seconds: int = Field(default=1800, ge=60, le=86_400)
+
     # Argon2id cost parameters (defaults follow the RFC 9106 low-memory profile).
     password_hash_time_cost: int = Field(default=3, ge=1, le=10)
     password_hash_memory_cost_kib: int = Field(default=65_536, ge=1024, le=1_048_576)
@@ -92,8 +98,15 @@ class Settings(BaseSettings):
     def _normalise_admin_email(cls, value: str) -> str:
         return value.strip().lower()
 
+    @field_validator("business_timezone")
+    @classmethod
+    def _require_known_timezone(cls, value: str) -> str:
+        if value not in available_timezones():
+            raise ValueError("BUSINESS_TIMEZONE must be an IANA time zone such as 'Asia/Karachi'")
+        return value
+
     @model_validator(mode="after")
-    def _validate_token_lifetimes(self) -> Self:
+    def _validate_durations(self) -> Self:
         if self.access_token_ttl_seconds > self.session_idle_timeout_seconds:
             raise ValueError(
                 "ACCESS_TOKEN_TTL_SECONDS must not exceed SESSION_IDLE_TIMEOUT_SECONDS"
@@ -101,6 +114,10 @@ class Settings(BaseSettings):
         if self.session_idle_timeout_seconds > self.session_absolute_lifetime_seconds:
             raise ValueError(
                 "SESSION_IDLE_TIMEOUT_SECONDS must not exceed SESSION_ABSOLUTE_LIFETIME_SECONDS"
+            )
+        if self.attendance_threshold_seconds >= self.session_absolute_lifetime_seconds:
+            raise ValueError(
+                "ATTENDANCE_THRESHOLD_SECONDS must be below SESSION_ABSOLUTE_LIFETIME_SECONDS"
             )
         return self
 

@@ -12,8 +12,10 @@ from app.core.exceptions import InvalidCredentialsError, InvalidTokenError, Refr
 from app.core.passwords import PasswordHasher
 from app.core.tokens import TokenClaims, TokenCodec, TokenType
 from app.models import SessionRevocationReason
+from app.repositories import attendance as attendance_repo
 from app.repositories import sessions as sessions_repo
 from app.repositories import users as users_repo
+from app.repositories.attendance import AttendancePolicy
 from app.repositories.sessions import Principal
 
 logger = logging.getLogger(__name__)
@@ -48,6 +50,7 @@ class AuthService:
         self._hasher = hasher
         self._codec = codec
         self._idle_timeout = timedelta(seconds=settings.session_idle_timeout_seconds)
+        self._attendance_policy = AttendancePolicy.from_settings(settings)
         self._absolute_lifetime = timedelta(seconds=settings.session_absolute_lifetime_seconds)
 
     async def login(self, email: str, password: str, client: ClientInfo) -> TokenPair:
@@ -106,9 +109,12 @@ class AuthService:
             presented_jti=claims.token_id,
             new_jti=new_jti,
             idle_timeout=self._idle_timeout,
+            attendance_policy=self._attendance_policy,
         )
         if rotated is None:
             await self._reject_refresh(claims)
+        if rotated.attendance_due:
+            await self._record_attendance(claims.session_id)
         await self._session.commit()
         return self._issue_tokens(
             claims.user_id, claims.session_id, new_jti, datetime.now(UTC), rotated.expires_at
@@ -154,15 +160,28 @@ class AuthService:
         """Resolve an access token to the caller, verifying the session is still live.
 
         The database check (one indexed query) is what makes logout, session expiry,
-        deactivation and role changes effective immediately, not at token expiry.
+        deactivation and role changes effective immediately, not at token expiry. The same
+        query reports whether a staff session has just earned its attendance record.
         """
         claims = self._codec.decode(access_token, TokenType.ACCESS)
-        principal = await sessions_repo.get_principal(
-            self._session, session_id=claims.session_id, user_id=claims.user_id
+        authenticated = await sessions_repo.get_authenticated_session(
+            self._session,
+            session_id=claims.session_id,
+            user_id=claims.user_id,
+            attendance_policy=self._attendance_policy,
         )
-        if principal is None:
+        if authenticated is None:
             raise InvalidTokenError
-        return principal
+        if authenticated.attendance_due:
+            await self._record_attendance(claims.session_id)
+            await self._session.commit()
+        return authenticated.principal
+
+    async def _record_attendance(self, session_id: uuid.UUID) -> None:
+        if await attendance_repo.record_attendance(
+            self._session, session_id, self._attendance_policy
+        ):
+            logger.info("attendance recorded", extra={"session_id": str(session_id)})
 
     async def _register_failed_login(self, user_id: uuid.UUID) -> None:
         locked = await users_repo.record_failed_login(

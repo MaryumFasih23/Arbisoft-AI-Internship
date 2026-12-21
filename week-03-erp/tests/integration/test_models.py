@@ -245,7 +245,7 @@ class TestAttendanceConstraints:
             async with session_factory() as session:
                 await session.execute(
                     insert(Attendance)
-                    .values(user_id=user.id)
+                    .values(user_id=user.id, attendance_date=date(2026, 1, 1))
                     .on_conflict_do_nothing(index_elements=["user_id", "attendance_date"])
                 )
                 await session.commit()
@@ -258,7 +258,9 @@ class TestAttendanceConstraints:
     async def test_purging_session_keeps_attendance(self, db_session: AsyncSession) -> None:
         user = await create_user(db_session)
         auth_session = await create_auth_session(db_session, user)
-        attendance = Attendance(user_id=user.id, session_id=auth_session.id)
+        attendance = Attendance(
+            user_id=user.id, session_id=auth_session.id, attendance_date=date(2026, 1, 1)
+        )
         db_session.add(attendance)
         await db_session.commit()
 

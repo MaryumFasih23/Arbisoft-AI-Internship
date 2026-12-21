@@ -1,7 +1,8 @@
-from typing import Annotated
+from datetime import date
+from typing import Annotated, Self
 
-from fastapi import Depends, Query
-from pydantic import BaseModel
+from fastapi import Query
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
@@ -16,15 +17,25 @@ class Page[Item](BaseModel):
 
 
 class PageParams(BaseModel):
-    limit: int
-    offset: int
+    model_config = ConfigDict(extra="forbid")
+
+    limit: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
+    offset: int = Field(default=0, ge=0, le=MAX_OFFSET)
 
 
-def _page_params(
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
-    offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
-) -> PageParams:
-    return PageParams(limit=limit, offset=offset)
+class DateRangeParams(BaseModel):
+    """Inclusive range of calendar days in the business time zone."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    date_from: date | None = None
+    date_to: date | None = None
+
+    @model_validator(mode="after")
+    def _require_ordered_dates(self) -> Self:
+        if self.date_from and self.date_to and self.date_from > self.date_to:
+            raise ValueError("date_from must not be after date_to")
+        return self
 
 
-PageDep = Annotated[PageParams, Depends(_page_params)]
+PageQuery = Annotated[PageParams, Query()]
