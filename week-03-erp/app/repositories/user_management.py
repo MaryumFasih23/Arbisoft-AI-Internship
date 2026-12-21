@@ -56,7 +56,7 @@ def _contains_pattern(term: str) -> str:
     return f"%{term}%"
 
 
-def _select_records() -> Select[Any]:
+def _select_records() -> "Select[*tuple[Any, ...]]":
     return select(
         User.id,
         User.email,
