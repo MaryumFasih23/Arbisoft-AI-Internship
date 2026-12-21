@@ -1,7 +1,16 @@
 # Arbisoft ERP
 
-Backend for a role-based ERP system (admin, staff, customer), built as a modular monolith with
-FastAPI, PostgreSQL, SQLAlchemy 2.0 (async), Alembic and Pydantic.
+Role-based ERP system for admins, staff and customers: a modular-monolith API (FastAPI, PostgreSQL)
+and a single-page React frontend.
+
+## Features
+
+- **Admins** create and manage users, assign roles, review role history and attendance, and see
+  customer and attendance statistics.
+- **Staff** see their session and attendance, which is recorded automatically after 30 continuous
+  minutes.
+- **Customers** see their account; their logins feed the statistics.
+- **Sessions** end after 10 minutes without a refresh and can be revoked at any time.
 
 ## Tech stack
 
@@ -11,7 +20,8 @@ FastAPI, PostgreSQL, SQLAlchemy 2.0 (async), Alembic and Pydantic.
 | Database | PostgreSQL 15+ via asyncpg |
 | ORM and migrations | SQLAlchemy 2.0 (async) and Alembic |
 | Configuration | pydantic-settings, validated at startup |
-| Quality | Ruff (lint and format), mypy (strict), pytest |
+| Frontend | React 19, TypeScript (strict), Vite, TanStack Query |
+| Quality | Ruff, mypy (strict), pytest; ESLint, Vitest, React Testing Library |
 
 ## Project structure
 
@@ -30,6 +40,12 @@ scripts/        # operational tooling (load testing)
 tests/
   unit/         # fast tests without I/O
   integration/  # tests against a real PostgreSQL database
+frontend/src/
+  api/          # HTTP client, endpoints, error types, query cache settings
+  auth/         # session manager: tokens, refresh, expiry, sign-out across tabs
+  components/   # reusable UI: fields, dialogs, tables, chart
+  features/     # login, admin, staff, customer and account sections
+  hooks/ utils/ types/ config/
 ```
 
 ## Getting started
@@ -38,6 +54,7 @@ tests/
 
 - Python 3.12+
 - PostgreSQL 15+
+- Node.js 22.12+
 
 ### Installation
 
@@ -79,6 +96,22 @@ The initial migration also seeds the `admin`, `staff` and `customer` roles.
 uvicorn app.main:create_app --factory --reload
 ```
 
+### Running the frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173` and sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Vite forwards
+`/api` to `http://localhost:8000`; set `API_PROXY_TARGET` to use another address.
+
+For production, run `npm run build`, serve `frontend/dist` over HTTPS and forward `/api` to the API
+from the **same origin**, which keeps the refresh cookie first-party and needs no CORS settings.
+
+### Deployment notes
+
 Behind a reverse proxy, add `--proxy-headers --forwarded-allow-ips=<proxy ip>` so client IP
 addresses recorded on sessions are correct.
 
@@ -93,6 +126,7 @@ Interactive API docs are served at `http://localhost:8000/docs` outside producti
 | `POST /api/v1/auth/logout` | Revoke the current session |
 | `POST /api/v1/auth/logout-all` | Revoke every session of the current user |
 | `GET /api/v1/auth/me` | Current user and role |
+| `GET /api/v1/auth/session` | When the current session started and will end |
 | `POST /api/v1/users` | Admin: create a user with a role |
 | `GET /api/v1/users` | Admin: list users; filter by `role`, `is_active`, `search` |
 | `GET /api/v1/users/{id}` | Admin: view a user |
@@ -100,7 +134,8 @@ Interactive API docs are served at `http://localhost:8000/docs` outside producti
 | `PUT /api/v1/users/{id}/role` | Admin: assign a role |
 | `PUT /api/v1/users/{id}/status` | Admin: activate or deactivate an account |
 | `GET /api/v1/users/{id}/role-history` | Admin: every role the user has held |
-| `GET /api/v1/attendance` | Admin: attendance; filter by `employee_id`, `date_from`, `date_to` |
+| `GET /api/v1/attendance` | Admin: attendance; filter by `search`, `employee_id`, `date_from`, `date_to` |
+| `GET /api/v1/attendance/me` | Staff: today's attendance and when this session becomes eligible |
 | `GET /api/v1/analytics/customers` | Admin: total logins, unique and new customers, per day and overall |
 | `GET /api/v1/analytics/attendance` | Admin: attendance records and employees, per day and overall |
 
@@ -131,6 +166,24 @@ Errors share one envelope: `{"error": {"code", "message", "request_id", "details
   refresh token after that revokes the whole session (token theft detection).
 - **Authorisation:** `require_roles(RoleName.ADMIN, ...)` builds a reusable dependency that
   returns `403` for other roles.
+
+### Browser sessions
+
+- **Refresh token:** a login with `use_cookie: true` puts it in an `HttpOnly`, `Secure`,
+  `SameSite=Strict` cookie limited to `/api/v1/auth`, so scripts never see it. Cookie refreshes also
+  require an `X-Requested-With` header as a second defence against cross-site requests.
+- **Access token:** kept in memory only and sent as a bearer token. Nothing is stored in
+  `localStorage`. Reloading the page resumes the session from the cookie.
+- **Only activity extends a session.** The frontend refreshes when the user interacts with the page
+  (at most once every 2 minutes) or when a request they caused needs a new access token. There is no
+  periodic refresh, so an unattended page expires; the session therefore ends 8 to 10 minutes after
+  the last interaction. A warning appears in the final minute.
+- **Attendance** follows the same rule: a member of staff who leaves the page unattended for longer
+  than the idle timeout starts again from zero.
+- **One refresh at a time:** requests share one refresh, tabs coordinate through the Web Locks API,
+  and a refused request is retried once at most. Signing out in one tab signs out all tabs.
+- **The server decides.** Roles only select what the page shows; every endpoint checks the role in
+  the database.
 
 ## User and role management
 
@@ -298,6 +351,17 @@ Key decisions:
 - All timestamps are `TIMESTAMPTZ` and every connection runs with `timezone = UTC`.
 
 ## Testing and quality checks
+
+Frontend:
+
+```bash
+cd frontend
+npm run lint
+npm test
+npm run build
+```
+
+Backend:
 
 Integration tests need an empty PostgreSQL database; the suite builds the schema through the
 Alembic migrations and verifies that the models and migrations do not drift:
