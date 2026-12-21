@@ -53,3 +53,15 @@ def test_secrets_are_masked_in_repr(make_settings: SettingsFactory) -> None:
 
     assert settings.jwt_secret_key.get_secret_value() not in repr(settings)
     assert settings.admin_password.get_secret_value() not in repr(settings)
+
+
+def test_rejects_unknown_business_timezone(make_settings: SettingsFactory) -> None:
+    with pytest.raises(ValidationError, match="BUSINESS_TIMEZONE"):
+        make_settings(business_timezone="Mars/Olympus")
+
+
+def test_rejects_attendance_threshold_no_session_can_reach(
+    make_settings: SettingsFactory,
+) -> None:
+    with pytest.raises(ValidationError, match="ATTENDANCE_THRESHOLD_SECONDS"):
+        make_settings(attendance_threshold_seconds=3600, session_absolute_lifetime_seconds=3600)
