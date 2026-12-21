@@ -1,8 +1,9 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import jwt
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.passwords import PasswordHasher
@@ -16,6 +17,7 @@ ME_URL = "/api/v1/auth/me"
 LOGOUT_URL = "/api/v1/auth/logout"
 LOGOUT_ALL_URL = "/api/v1/auth/logout-all"
 USERS_URL = "/api/v1/users"
+ATTENDANCE_URL = "/api/v1/attendance"
 
 
 async def role_id(session: AsyncSession, name: RoleName) -> int:
@@ -80,3 +82,14 @@ async def login(
 
 def bearer(access_token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {access_token}"}
+
+
+async def set_session_start(session: AsyncSession, access_token: str, started_at: datetime) -> None:
+    """Move a login into the past, standing in for time passing on the server."""
+    claims = jwt.decode(access_token, options={"verify_signature": False})
+    await session.execute(
+        update(AuthSession)
+        .where(AuthSession.id == uuid.UUID(claims["sid"]))
+        .values(created_at=started_at)
+    )
+    await session.commit()
