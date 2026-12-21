@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
+    Index,
     SmallInteger,
     String,
     Uuid,
@@ -13,7 +14,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
-from app.models.role import Role
+from app.models.role import ADMIN_ROLE_ID, Role
 
 EMAIL_MAX_LENGTH = 254  # RFC 5321 path limit
 FULL_NAME_MAX_LENGTH = 100
@@ -27,6 +28,17 @@ class User(TimestampMixin, Base):
         CheckConstraint("email = lower(email)", name="email_lowercase"),
         CheckConstraint("length(trim(full_name)) > 0", name="full_name_not_blank"),
         CheckConstraint("failed_login_attempts >= 0", name="failed_login_attempts_non_negative"),
+        # The primary admin can be neither demoted nor deactivated, whatever the caller does.
+        CheckConstraint(
+            f"NOT is_primary_admin OR (is_active AND role_id = {ADMIN_ROLE_ID})",
+            name="primary_admin_protected",
+        ),
+        Index(
+            "uq_users_primary_admin",
+            "is_primary_admin",
+            unique=True,
+            postgresql_where=text("is_primary_admin"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -39,6 +51,7 @@ class User(TimestampMixin, Base):
         SmallInteger, ForeignKey("roles.id", ondelete="RESTRICT"), index=True
     )
     is_active: Mapped[bool] = mapped_column(server_default=text("true"))
+    is_primary_admin: Mapped[bool] = mapped_column(server_default=text("false"))
     failed_login_attempts: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
     locked_until: Mapped[datetime | None]
     # Indexed for the future inactive-user cleanup job, which filters on this column.

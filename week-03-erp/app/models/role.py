@@ -1,9 +1,13 @@
 from enum import StrEnum
+from typing import Final
 
 from sqlalchemy import SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, CreatedAtMixin
+
+# Seeded by the initial migration; needed where the database must enforce a rule by role.
+ADMIN_ROLE_ID: Final = 1
 
 
 class RoleName(StrEnum):
