@@ -111,6 +111,25 @@ alembic downgrade -1                              # roll back the latest migrati
 
 The initial migration also seeds the `admin`, `staff` and `customer` roles.
 
+### Using Neon
+
+Any PostgreSQL URL works, including the one from [Neon](https://neon.com) as provided. `neon.ts` describes
+the Neon project; connect your own once with `neon link`, then:
+
+```bash
+npm install          # only needed for neon.ts
+neon env pull        # writes DATABASE_URL to .env
+alembic upgrade head
+```
+
+- The application connects to Neon directly even if the URL names the pooled address. It has its own
+  pool, and the pooler does not support the timeouts and the advisory lock it relies on.
+- Connections are encrypted and the server's certificate is verified.
+- Run the API in the same region as the database. A request needs several round trips, so from Pakistan
+  to `us-east-2` (about 265 ms each) it took 1.6 to 2.7 seconds.
+- An idle database sleeps and takes a few seconds to wake. Raise `DB_CONNECT_TIMEOUT_SECONDS` and
+  `DB_READINESS_TIMEOUT_SECONDS` if connecting times out.
+
 ### Running the API
 
 ```bash

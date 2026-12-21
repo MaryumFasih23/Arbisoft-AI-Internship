@@ -30,3 +30,5 @@ Thumbs.db
 
 # Logs
 *.log
+.neon
+node_modules/
