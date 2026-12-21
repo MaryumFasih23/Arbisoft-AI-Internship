@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, Row, Select, func, select, update
+from sqlalchemy import ColumnElement, Row, Select, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Role, RoleName, User
@@ -30,7 +30,7 @@ class UserFilters:
     search: str | None = None
 
     def conditions(self) -> list[ColumnElement[bool]]:
-        conditions: list[ColumnElement[bool]] = []
+        conditions: list[ColumnElement[bool]] = [User.deleted_at.is_(None)]
         if self.role is not None:
             role_id = select(Role.id).where(Role.name == self.role).scalar_subquery()
             conditions.append(User.role_id == role_id)
@@ -56,7 +56,11 @@ def _select_records() -> "Select[*tuple[Any, ...]]":
 
 
 async def get_user(session: AsyncSession, user_id: uuid.UUID) -> UserRecord | None:
-    row = (await session.execute(_select_records().where(User.id == user_id))).one_or_none()
+    row = (
+        await session.execute(
+            _select_records().where(User.id == user_id, User.deleted_at.is_(None))
+        )
+    ).one_or_none()
     return _to_record(row) if row else None
 
 
@@ -83,10 +87,19 @@ async def lock_user(session: AsyncSession, user_id: uuid.UUID) -> UserRecord | N
     waited re-check the join against the old role and find no row at all.
     """
     # NO KEY UPDATE still lets other transactions insert rows referencing the user.
-    lock = select(User.id).where(User.id == user_id).with_for_update(key_share=True)
+    lock = (
+        select(User.id)
+        .where(User.id == user_id, User.deleted_at.is_(None))
+        .with_for_update(key_share=True)
+    )
     if await session.scalar(lock) is None:
         return None
     return await get_user(session, user_id)
+
+
+async def user_ever_existed(session: AsyncSession, user_id: uuid.UUID) -> bool:
+    """Whether the account exists or existed before it was removed."""
+    return bool(await session.scalar(select(exists().where(User.id == user_id))))
 
 
 async def update_user(session: AsyncSession, user_id: uuid.UUID, values: dict[str, object]) -> None:

@@ -18,6 +18,7 @@ class SessionRevocationReason(StrEnum):
     TOKEN_REUSE = "token_reuse"  # noqa: S105  # enum label, not a credential
     USER_DEACTIVATED = "user_deactivated"
     ROLE_CHANGED = "role_changed"
+    USER_REMOVED = "user_removed"
 
 
 class AuthSession(Base):
@@ -41,6 +42,8 @@ class AuthSession(Base):
             "user_id",
             postgresql_where=text("revoked_at IS NULL"),
         ),
+        # Answers "when was this user last active?" for the inactive-user cleanup.
+        Index("ix_auth_sessions_user_id_last_refreshed_at", "user_id", "last_refreshed_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
