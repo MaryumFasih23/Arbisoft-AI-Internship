@@ -53,7 +53,7 @@ class AuthSession(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_refreshed_at: Mapped[datetime] = mapped_column(server_default=func.now())
     # Idle expiry: pushed forward on every successful refresh, capped by the absolute expiry.
-    # Indexed for the purge of expired sessions.
+    # Indexed for the daily deletion of old sessions.
     expires_at: Mapped[datetime] = mapped_column(index=True)
     absolute_expires_at: Mapped[datetime]
     revoked_at: Mapped[datetime | None]

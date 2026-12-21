@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, ForeignKey, Identity, Index, UniqueConstraint, func
+from sqlalchemy import BigInteger, ForeignKey, Identity, Index, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -20,6 +20,12 @@ class Attendance(Base):
         UniqueConstraint("user_id", "attendance_date"),
         # Serves date filters and the newest-first listing order without a sort.
         Index("ix_attendance_attendance_date_id", "attendance_date", "id"),
+        # Lets PostgreSQL unlink rows quickly when their session is deleted.
+        Index(
+            "ix_attendance_session_id",
+            "session_id",
+            postgresql_where=text("session_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
