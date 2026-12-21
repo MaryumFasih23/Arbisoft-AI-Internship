@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from ipaddress import IPv4Address, IPv6Address
 
-from sqlalchemy import ColumnElement, and_, func, insert, select, update
+from sqlalchemy import ColumnElement, and_, delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import AuthSession, Role, RoleName, SessionRevocationReason, User
@@ -209,3 +209,24 @@ async def revoke_user_sessions(
         .values(revoked_at=func.now(), revoked_reason=reason)
     )
     return int(getattr(result, "rowcount", 0))
+
+
+async def delete_expired_sessions(
+    session: AsyncSession, *, retention: timedelta, limit: int
+) -> int:
+    """Delete up to `limit` sessions that expired at least `retention` ago; returns how many."""
+    expired = (
+        select(AuthSession.id)
+        .where(AuthSession.expires_at <= func.now() - retention)
+        .order_by(AuthSession.expires_at)
+        .limit(limit)
+        .with_for_update(skip_locked=True)
+        .cte("expired")
+    )
+    deleted = await session.scalars(
+        delete(AuthSession)
+        .where(AuthSession.id.in_(select(expired.c.id)))
+        .returning(AuthSession.id)
+        .execution_options(synchronize_session=False)
+    )
+    return len(deleted.all())
