@@ -1,4 +1,4 @@
-"""Lightweight concurrent load test for the authentication endpoints.
+"""Lightweight concurrent load test for authentication, listings and analytics.
 
 Run against a live server (never production):
 
@@ -16,6 +16,11 @@ from collections.abc import Awaitable, Callable
 import httpx
 
 API = "/api/v1/auth"
+ADMIN_READS = {
+    "users": "/api/v1/users?search=user42",
+    "attendance": "/api/v1/attendance",
+    "customers": "/api/v1/analytics/customers",
+}
 
 
 def _report(name: str, latencies_ms: list[float], statuses: Counter[int], elapsed: float) -> None:
@@ -71,6 +76,13 @@ async def main(args: argparse.Namespace) -> None:
 
         await _run("me", args.requests, args.concurrency, do_me)
 
+        for name, url in ADMIN_READS.items():
+
+            async def do_read(_: int, url: str = url) -> httpx.Response:
+                return await client.get(url, headers=headers)
+
+            await _run(name, args.admin_requests, args.concurrency, do_read)
+
         refresh_tokens = [
             (await client.post(f"{API}/login", json=credentials)).json()["refresh_token"]
             for _ in range(args.refresh_sessions)
@@ -97,5 +109,6 @@ if __name__ == "__main__":
     parser.add_argument("--concurrency", type=int, default=50)
     parser.add_argument("--requests", type=int, default=2000)
     parser.add_argument("--login-requests", type=int, default=100)
+    parser.add_argument("--admin-requests", type=int, default=200)
     parser.add_argument("--refresh-sessions", type=int, default=200)
     asyncio.run(main(parser.parse_args()))

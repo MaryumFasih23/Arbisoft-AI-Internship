@@ -344,5 +344,17 @@ machine, load generator on the same machine, production Argon2 settings, 50 conc
 - Worker memory stayed at about 92 MB across two consecutive runs (no growth), and PostgreSQL held
   10 connections (the configured pool size) after the runs.
 
+Admin endpoints, measured later on the same laptop under heavier background load (300 requests each,
+50 concurrent clients; 50,500 users, 1,000,000 customer logins and about 128,000 attendance records):
+
+| Endpoint | Throughput | p50 | p95 | Errors |
+| --- | --- | --- | --- | --- |
+| `GET /users?search=user42` | 79 req/s | 412 ms | 1.6 s | 0 |
+| `GET /attendance` | 89 req/s | 360 ms | 1.5 s | 0 |
+| `GET /analytics/customers` (30 days) | 71 req/s | 625 ms | 1.4 s | 0 |
+
+In that run `GET /auth/me` reached 88 req/s. On this data `EXPLAIN ANALYZE` shows index-only scans
+for customer statistics: 72 ms for 30 days (82,000 logins) and 0.99 s for a full year (1,000,000).
+
 These figures describe one machine and are not a capacity claim. Scale horizontally by running
 more workers or instances behind a load balancer; no state is held in process memory.
