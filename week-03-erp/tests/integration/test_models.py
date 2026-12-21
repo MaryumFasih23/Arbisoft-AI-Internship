@@ -274,14 +274,14 @@ class TestAttendanceConstraints:
 
 
 class TestCustomerLoginConstraints:
-    async def test_one_row_per_customer_per_day(self, db_session: AsyncSession) -> None:
+    async def test_keeps_every_login_of_a_day(self, db_session: AsyncSession) -> None:
         user = await create_user(db_session, role=RoleName.CUSTOMER)
-        db_session.add(CustomerLogin(user_id=user.id, login_date=date(2026, 1, 1)))
+        db_session.add_all(
+            CustomerLogin(user_id=user.id, login_date=date(2026, 1, 1)) for _ in range(2)
+        )
         await db_session.commit()
 
-        await _assert_integrity_error(
-            db_session, CustomerLogin(user_id=user.id, login_date=date(2026, 1, 1))
-        )
+        assert await db_session.scalar(select(func.count()).select_from(CustomerLogin)) == 2
 
     async def test_only_one_first_login_per_customer(self, db_session: AsyncSession) -> None:
         user = await create_user(db_session, role=RoleName.CUSTOMER)

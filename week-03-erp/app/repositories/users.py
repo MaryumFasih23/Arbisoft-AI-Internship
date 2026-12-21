@@ -61,8 +61,8 @@ async def record_failed_login(
 
 async def record_successful_login(
     session: AsyncSession, user_id: uuid.UUID, *, new_password_hash: str | None
-) -> bool:
-    """Update login metadata; return False if the account was deactivated meanwhile.
+) -> RoleName | None:
+    """Update login metadata and return the current role; None if deactivated meanwhile.
 
     The UPDATE locks the user row, so a login and a role change or deactivation of the same
     account run one after the other and the new session cannot escape revocation.
@@ -74,10 +74,11 @@ async def record_successful_login(
     }
     if new_password_hash is not None:
         values["password_hash"] = new_password_hash
-    updated_id = await session.scalar(
-        update(User).where(User.id == user_id, User.is_active).values(values).returning(User.id)
+    role = select(Role.name).where(Role.id == User.role_id).correlate(User).scalar_subquery()
+    role_name = await session.scalar(
+        update(User).where(User.id == user_id, User.is_active).values(values).returning(role)
     )
-    return updated_id is not None
+    return RoleName(role_name) if role_name is not None else None
 
 
 async def primary_admin_exists(session: AsyncSession) -> bool:
