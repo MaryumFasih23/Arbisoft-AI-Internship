@@ -81,6 +81,8 @@ class Settings(BaseSettings):
     cleanup_interval_hours: int = Field(default=24, ge=1, le=168)
     cleanup_batch_size: int = Field(default=500, ge=1, le=5000)
     cleanup_retry_seconds: int = Field(default=300, ge=1, le=3600)
+    # The same process deletes sessions this many days after they expired.
+    session_retention_days: int = Field(default=30, ge=1, le=3650)
 
     # Argon2id cost parameters (defaults follow the RFC 9106 low-memory profile).
     password_hash_time_cost: int = Field(default=3, ge=1, le=10)
@@ -148,6 +150,11 @@ class Settings(BaseSettings):
             raise ValueError(
                 "SESSION_IDLE_TIMEOUT_SECONDS must be shorter than INACTIVE_USER_THRESHOLD_DAYS"
             )
+        # The last refresh of a session counts as activity, so keep it as long as it can matter.
+        if self.session_retention_days < self.inactive_user_threshold_days:
+            raise ValueError(
+                "SESSION_RETENTION_DAYS must not be below INACTIVE_USER_THRESHOLD_DAYS"
+            )
         if self.is_production and not self.refresh_cookie_secure:
             raise ValueError("REFRESH_COOKIE_SECURE must stay enabled in production")
         return self
@@ -155,6 +162,10 @@ class Settings(BaseSettings):
     @property
     def inactive_user_threshold(self) -> timedelta:
         return timedelta(days=self.inactive_user_threshold_days)
+
+    @property
+    def session_retention(self) -> timedelta:
+        return timedelta(days=self.session_retention_days)
 
     @property
     def is_production(self) -> bool:

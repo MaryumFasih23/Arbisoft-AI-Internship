@@ -12,6 +12,7 @@ and a single-page React frontend.
 - **Customers** see their account; their logins feed the statistics.
 - **Sessions** end after 10 minutes without a refresh and can be revoked at any time.
 - **Cleanup** removes accounts without activity for seven days, once a day, and keeps their history.
+  It also deletes sessions 30 days after they expired.
 
 ## Tech stack
 
@@ -292,7 +293,7 @@ days counts once, so its unique count is not the sum of the daily ones.
   the application never loads individual logins.
 - **First logins cannot be double-counted.** Logins of one account run one at a time behind the
   user row lock, and a partial unique index allows a single first login per customer.
-- **History is stable.** Rows are never updated and reports do not look at current roles, so role
+- **History is stable.** Recorded figures are never updated and reports do not look at current roles, so role
   changes do not alter past figures.
 
 **Assumptions**
@@ -329,6 +330,13 @@ its sessions in one transaction. A removed user:
 
 There is no permanent deletion. Personal data of removed users is therefore retained; if a retention
 policy requires erasure, the name and email of the row can be anonymised without affecting history.
+
+### Old sessions
+
+The same process deletes sessions `SESSION_RETENTION_DAYS` (default 30) after they expired, in batches
+of `CLEANUP_BATCH_SIZE`, along with ended login-throttle windows. Attendance and customer logins keep
+their data and only lose the link to the session. The retention must not be shorter than
+`INACTIVE_USER_THRESHOLD_DAYS`, because the last refresh of a session counts as activity.
 
 ### Scheduling
 
@@ -460,7 +468,7 @@ Key decisions:
 - **Covering index for statistics.** The `customer_logins` index on `(login_date, user_id)` includes
   `is_first_login`, so reports read only the index entries of the requested days.
 - **Indexes follow query patterns:** active sessions per user (partial index on
-  `revoked_at IS NULL`), session expiry (`expires_at`), daily statistics (`attendance_date`,
+  `revoked_at IS NULL`), deletion of old sessions (`expires_at`, and references to a session), daily statistics (`attendance_date`,
   `login_date`), inactive-user cleanup (latest sign-in, and last refresh per user) and per-user role history.
 - **Integrity in the database.** Check constraints enforce lower-case emails, non-blank names,
   consistent revocation fields, valid revocation reasons and idle expiry within absolute expiry.
@@ -558,6 +566,4 @@ instances behind a load balancer.
 - Attendance shows that a session stayed active, not that somebody was working.
 - Someone who knows an email address can lock that account for `ACCOUNT_LOCKOUT_SECONDS` by failing to
   log in on purpose.
-- Expired sessions are kept, so `auth_sessions` grows with every login. A retention period should be
-  agreed before long-term use.
 - Users cannot change or reset their password, and a removed account cannot be restored through the API.

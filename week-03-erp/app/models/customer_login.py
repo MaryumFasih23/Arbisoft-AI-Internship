@@ -10,8 +10,9 @@ from app.db.base import Base
 class CustomerLogin(Base):
     """One row per successful customer login; token refreshes are not logins.
 
-    Rows are never updated, so a later role change cannot alter past statistics. The partial
-    unique index guarantees a customer has exactly one first-ever login, even under races.
+    Rows never change, except that the link to a deleted session is cleared, so a later role change
+    cannot alter past statistics. The partial unique index guarantees a customer has exactly one
+    first-ever login, even under races.
     """
 
     __tablename__ = "customer_logins"
@@ -28,6 +29,12 @@ class CustomerLogin(Base):
             "user_id",
             unique=True,
             postgresql_where=text("is_first_login"),
+        ),
+        # Lets PostgreSQL unlink rows quickly when their session is deleted.
+        Index(
+            "ix_customer_logins_session_id",
+            "session_id",
+            postgresql_where=text("session_id IS NOT NULL"),
         ),
     )
 
