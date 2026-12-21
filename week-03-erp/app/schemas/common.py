@@ -8,6 +8,17 @@ DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
 MAX_OFFSET = 100_000
 EARLIEST_DATE = date(2000, 1, 1)
+NO_CONTROL_CHARACTERS = r"^[^\x00-\x1f\x7f]*$"
+
+UserSearch = Annotated[
+    str | None,
+    Field(
+        min_length=2,
+        max_length=100,
+        pattern=NO_CONTROL_CHARACTERS,
+        description="Case-insensitive match on part of the email or full name",
+    ),
+]
 
 
 class Page[Item](BaseModel):

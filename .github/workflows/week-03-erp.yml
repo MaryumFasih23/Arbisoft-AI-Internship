@@ -67,3 +67,22 @@ jobs:
           cache-dependency-path: week-03-erp/pyproject.toml
       - run: pip install -e ".[dev]"
       - run: pytest --cov --cov-report=term
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: week-03-erp/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: week-03-erp/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

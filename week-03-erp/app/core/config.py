@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     # concurrent refresh (409) rather than token theft (session revoked).
     refresh_reuse_grace_seconds: int = Field(default=10, ge=0, le=60)
 
+    # Browser clients receive the refresh token in an HttpOnly cookie. Browsers accept Secure
+    # cookies on http://localhost; turn this off only to develop on another plain-HTTP host.
+    refresh_cookie_name: str = Field(default="erp_refresh", pattern=r"^[A-Za-z0-9_-]+$")
+    refresh_cookie_secure: bool = True
+
     max_failed_login_attempts: int = Field(default=5, ge=1, le=100)
     account_lockout_seconds: int = Field(default=900, ge=1, le=86_400)
 
@@ -119,6 +124,8 @@ class Settings(BaseSettings):
             raise ValueError(
                 "ATTENDANCE_THRESHOLD_SECONDS must be below SESSION_ABSOLUTE_LIFETIME_SECONDS"
             )
+        if self.is_production and not self.refresh_cookie_secure:
+            raise ValueError("REFRESH_COOKIE_SECURE must stay enabled in production")
         return self
 
     @property

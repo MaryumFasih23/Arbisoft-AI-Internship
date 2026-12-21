@@ -3,12 +3,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, Row, Select, func, or_, select, update
+from sqlalchemy import ColumnElement, Row, Select, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Role, RoleName, User
-
-_LIKE_ESCAPE = "\\"
+from app.repositories.user_search import matches_user
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,21 +37,8 @@ class UserFilters:
         if self.is_active is not None:
             conditions.append(User.is_active.is_(self.is_active))
         if self.search is not None:
-            pattern = _contains_pattern(self.search)
-            conditions.append(
-                or_(
-                    User.email.ilike(pattern, escape=_LIKE_ESCAPE),
-                    User.full_name.ilike(pattern, escape=_LIKE_ESCAPE),
-                )
-            )
+            conditions.append(matches_user(self.search))
         return conditions
-
-
-def _contains_pattern(term: str) -> str:
-    """Match the term literally: % and _ typed by the caller are not wildcards."""
-    for character in (_LIKE_ESCAPE, "%", "_"):
-        term = term.replace(character, _LIKE_ESCAPE + character)
-    return f"%{term}%"
 
 
 def _select_records() -> "Select[*tuple[Any, ...]]":
