@@ -65,3 +65,8 @@ def test_rejects_attendance_threshold_no_session_can_reach(
 ) -> None:
     with pytest.raises(ValidationError, match="ATTENDANCE_THRESHOLD_SECONDS"):
         make_settings(attendance_threshold_seconds=3600, session_absolute_lifetime_seconds=3600)
+
+
+def test_production_requires_secure_refresh_cookies(make_settings: SettingsFactory) -> None:
+    with pytest.raises(ValidationError, match="REFRESH_COOKIE_SECURE"):
+        make_settings(environment="production", refresh_cookie_secure=False)

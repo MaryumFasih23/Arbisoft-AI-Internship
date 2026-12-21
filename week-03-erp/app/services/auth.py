@@ -17,7 +17,7 @@ from app.repositories import customer_logins as customer_logins_repo
 from app.repositories import sessions as sessions_repo
 from app.repositories import users as users_repo
 from app.repositories.attendance import AttendancePolicy
-from app.repositories.sessions import Principal
+from app.repositories.sessions import Principal, SessionTimes
 
 logger = logging.getLogger(__name__)
 
@@ -164,6 +164,12 @@ class AuthService:
         logger.info(
             "all sessions revoked", extra={"user_id": str(principal.user_id), "count": revoked}
         )
+
+    async def session_times(self, principal: Principal) -> SessionTimes:
+        times = await sessions_repo.get_session_times(self._session, principal.session_id)
+        if times is None:
+            raise InvalidTokenError
+        return times
 
     async def authenticate(self, access_token: str) -> Principal:
         """Resolve an access token to the caller, verifying the session is still live.

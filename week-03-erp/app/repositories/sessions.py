@@ -42,6 +42,14 @@ class SessionState:
     is_usable: bool
 
 
+@dataclass(frozen=True, slots=True)
+class SessionTimes:
+    started_at: datetime
+    last_refreshed_at: datetime
+    expires_at: datetime
+    absolute_expires_at: datetime
+
+
 def _is_live() -> tuple[ColumnElement[bool], ...]:
     """A session is usable while unrevoked, not idle-expired and its user is active."""
     return (
@@ -146,6 +154,20 @@ async def rotate_refresh_token(
     if row is None:
         return None
     return RotatedSession(user_id=row[0], expires_at=row[1], attendance_due=row[2])
+
+
+async def get_session_times(session: AsyncSession, session_id: uuid.UUID) -> SessionTimes | None:
+    row = (
+        await session.execute(
+            select(
+                AuthSession.created_at,
+                AuthSession.last_refreshed_at,
+                AuthSession.expires_at,
+                AuthSession.absolute_expires_at,
+            ).where(AuthSession.id == session_id)
+        )
+    ).one_or_none()
+    return SessionTimes(*row) if row else None
 
 
 async def get_session_state(
