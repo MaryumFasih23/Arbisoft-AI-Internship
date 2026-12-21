@@ -7,6 +7,7 @@ from sqlalchemy import ColumnElement, and_, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import AuthSession, Role, RoleName, SessionRevocationReason, User
+from app.repositories.attendance import AttendancePolicy, attendance_due
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,9 +22,16 @@ class Principal:
 
 
 @dataclass(frozen=True, slots=True)
+class AuthenticatedSession:
+    principal: Principal
+    attendance_due: bool
+
+
+@dataclass(frozen=True, slots=True)
 class RotatedSession:
     user_id: uuid.UUID
     expires_at: datetime
+    attendance_due: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,13 +75,24 @@ async def create_session(
     )
 
 
-async def get_principal(
-    session: AsyncSession, *, session_id: uuid.UUID, user_id: uuid.UUID
-) -> Principal | None:
-    """One indexed query that validates the session and loads the caller's current role."""
+async def get_authenticated_session(
+    session: AsyncSession,
+    *,
+    session_id: uuid.UUID,
+    user_id: uuid.UUID,
+    attendance_policy: AttendancePolicy,
+) -> AuthenticatedSession | None:
+    """One indexed query: validates the session, loads the role, checks attendance."""
     row = (
         await session.execute(
-            select(User.id, AuthSession.id, User.email, User.full_name, Role.name)
+            select(
+                User.id,
+                AuthSession.id,
+                User.email,
+                User.full_name,
+                Role.name,
+                attendance_due(attendance_policy),
+            )
             .join(User, User.id == AuthSession.user_id)
             .join(Role, Role.id == User.role_id)
             .where(AuthSession.id == session_id, AuthSession.user_id == user_id, *_is_live())
@@ -81,9 +100,10 @@ async def get_principal(
     ).one_or_none()
     if row is None:
         return None
-    return Principal(
+    principal = Principal(
         user_id=row[0], session_id=row[1], email=row[2], full_name=row[3], role=RoleName(row[4])
     )
+    return AuthenticatedSession(principal=principal, attendance_due=row[5])
 
 
 async def rotate_refresh_token(
@@ -94,6 +114,7 @@ async def rotate_refresh_token(
     presented_jti: uuid.UUID,
     new_jti: uuid.UUID,
     idle_timeout: timedelta,
+    attendance_policy: AttendancePolicy,
 ) -> RotatedSession | None:
     """Compare-and-swap rotation: succeeds only if `presented_jti` is still current.
 
@@ -117,10 +138,14 @@ async def rotate_refresh_token(
                 last_refreshed_at=func.now(),
                 expires_at=func.least(func.now() + idle_timeout, AuthSession.absolute_expires_at),
             )
-            .returning(AuthSession.user_id, AuthSession.expires_at)
+            .returning(
+                AuthSession.user_id, AuthSession.expires_at, attendance_due(attendance_policy)
+            )
         )
     ).one_or_none()
-    return RotatedSession(user_id=row[0], expires_at=row[1]) if row else None
+    if row is None:
+        return None
+    return RotatedSession(user_id=row[0], expires_at=row[1], attendance_due=row[2])
 
 
 async def get_session_state(
