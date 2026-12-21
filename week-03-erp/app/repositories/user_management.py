@@ -1,10 +1,9 @@
 import uuid
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, func, or_, select
+from sqlalchemy import ColumnElement, Row, Select, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Role, RoleName, User
@@ -91,5 +90,32 @@ async def list_users(
     return [_to_record(row) for row in rows], total or 0
 
 
-def _to_record(row: Sequence[object]) -> UserRecord:
-    return UserRecord(*row)  # type: ignore[arg-type]  # columns match the field order
+async def lock_user(session: AsyncSession, user_id: uuid.UUID) -> UserRecord | None:
+    """Load a user and hold its row lock until commit, serialising changes to that account.
+
+    Lock first, read second: locking through the role join would make a transaction that
+    waited re-check the join against the old role and find no row at all.
+    """
+    # NO KEY UPDATE still lets other transactions insert rows referencing the user.
+    lock = select(User.id).where(User.id == user_id).with_for_update(key_share=True)
+    if await session.scalar(lock) is None:
+        return None
+    return await get_user(session, user_id)
+
+
+async def update_user(session: AsyncSession, user_id: uuid.UUID, values: dict[str, object]) -> None:
+    await session.execute(update(User).where(User.id == user_id).values(values))
+
+
+def _to_record(row: "Row[*tuple[Any, ...]]") -> UserRecord:
+    return UserRecord(
+        id=row[0],
+        email=row[1],
+        full_name=row[2],
+        role=RoleName(row[3]),
+        is_active=row[4],
+        is_primary_admin=row[5],
+        last_login_at=row[6],
+        created_at=row[7],
+        updated_at=row[8],
+    )

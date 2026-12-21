@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, model_validator
 
 from app.models import RoleName
 from app.models.user import FULL_NAME_MAX_LENGTH
@@ -32,6 +32,39 @@ class UserCreateRequest(BaseModel):
     role: RoleName
 
 
+class UserUpdateRequest(BaseModel):
+    """Partial update: omitted fields keep their value. Role and status have own endpoints."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: NormalisedEmail | None = None
+    full_name: FullName | None = None
+
+    @model_validator(mode="after")
+    def _require_a_change(self) -> Self:
+        changes = self.changes()
+        if not changes:
+            raise ValueError("provide at least one field to update")
+        if None in changes.values():
+            raise ValueError("fields cannot be null")
+        return self
+
+    def changes(self) -> dict[str, object]:
+        return self.model_dump(exclude_unset=True)
+
+
+class RoleChangeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: RoleName
+
+
+class StatusChangeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    is_active: StrictBool
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -44,3 +77,18 @@ class UserResponse(BaseModel):
     last_login_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class RoleHistoryResponse(BaseModel):
+    """One period during which the user held `role`."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: uuid.UUID
+    role: RoleName
+    previous_role: RoleName | None
+    assigned_by_id: uuid.UUID | None = Field(description="Null when assigned by the system")
+    assigned_by_email: str | None
+    assigned_at: datetime = Field(description="When the role was assigned and became active")
+    deactivated_at: datetime | None = Field(description="Null while the role is active")

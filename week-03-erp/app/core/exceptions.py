@@ -60,3 +60,11 @@ class EmailAlreadyRegisteredError(AppError):
     status_code = status.HTTP_409_CONFLICT
     code = "email_already_registered"
     default_message = "An account with this email already exists"
+
+
+class PrimaryAdminProtectedError(AppError):
+    status_code = status.HTTP_403_FORBIDDEN
+    code = "primary_admin_protected"
+    default_message = (
+        "The primary admin cannot be demoted or deactivated, and only it can edit its own details"
+    )

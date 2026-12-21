@@ -9,7 +9,14 @@ from app.api.permissions import AdminPrincipal, require_admin
 from app.models import RoleName
 from app.repositories.user_management import UserFilters
 from app.schemas.common import Page, PageDep
-from app.schemas.users import UserCreateRequest, UserResponse
+from app.schemas.users import (
+    RoleChangeRequest,
+    RoleHistoryResponse,
+    StatusChangeRequest,
+    UserCreateRequest,
+    UserResponse,
+    UserUpdateRequest,
+)
 
 # The router-level dependency protects every route here, including ones added later.
 router = APIRouter(
@@ -74,3 +81,46 @@ async def list_users(
 @router.get("/{user_id}", response_model=UserResponse, responses={**NOT_FOUND})
 async def read_user(user_id: uuid.UUID, users: UserServiceDep) -> UserResponse:
     return UserResponse.model_validate(await users.get(user_id))
+
+
+@router.patch("/{user_id}", response_model=UserResponse, responses={**NOT_FOUND, **_EMAIL_TAKEN})
+async def update_user(
+    user_id: uuid.UUID, payload: UserUpdateRequest, admin: AdminPrincipal, users: UserServiceDep
+) -> UserResponse:
+    user = await users.update_profile(user_id, payload.changes(), actor=admin)
+    return UserResponse.model_validate(user)
+
+
+@router.put("/{user_id}/role", response_model=UserResponse, responses={**NOT_FOUND})
+async def change_user_role(
+    user_id: uuid.UUID, payload: RoleChangeRequest, admin: AdminPrincipal, users: UserServiceDep
+) -> UserResponse:
+    """Assign a role. The user's sessions are revoked, so they must log in again."""
+    return UserResponse.model_validate(await users.change_role(user_id, payload.role, actor=admin))
+
+
+@router.put("/{user_id}/status", response_model=UserResponse, responses={**NOT_FOUND})
+async def change_user_status(
+    user_id: uuid.UUID, payload: StatusChangeRequest, admin: AdminPrincipal, users: UserServiceDep
+) -> UserResponse:
+    """Activate or deactivate an account. Deactivation revokes the user's sessions."""
+    user = await users.set_active(user_id, payload.is_active, actor=admin)
+    return UserResponse.model_validate(user)
+
+
+@router.get(
+    "/{user_id}/role-history",
+    response_model=Page[RoleHistoryResponse],
+    responses={**NOT_FOUND},
+)
+async def read_role_history(
+    user_id: uuid.UUID, page: PageDep, users: UserServiceDep
+) -> Page[RoleHistoryResponse]:
+    """Every role the user has held, newest first."""
+    records, total = await users.role_history(user_id, limit=page.limit, offset=page.offset)
+    return Page(
+        items=[RoleHistoryResponse.model_validate(record) for record in records],
+        total=total,
+        limit=page.limit,
+        offset=page.offset,
+    )
