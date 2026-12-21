@@ -52,6 +52,8 @@ class AuthService:
 
     async def login(self, email: str, password: str, client: ClientInfo) -> TokenPair:
         candidate = await users_repo.get_login_candidate(self._session, email)
+        # Return the connection while hashing: queued logins must not exhaust the pool.
+        await self._session.rollback()
         if candidate is None or candidate.is_locked:
             # Spend the same hashing time as a real check so timing reveals nothing.
             await self._hasher.verify_dummy(password)
@@ -65,6 +67,10 @@ class AuthService:
             raise InvalidCredentialsError
 
         new_hash = await self._hasher.hash(password) if verification.needs_rehash else None
+        if not await users_repo.record_successful_login(
+            self._session, candidate.id, new_password_hash=new_hash
+        ):
+            raise InvalidCredentialsError
         now = datetime.now(UTC)
         session_id, refresh_jti = uuid.uuid4(), uuid.uuid4()
         expires_at = now + self._idle_timeout
@@ -77,9 +83,6 @@ class AuthService:
             absolute_expires_at=now + self._absolute_lifetime,
             user_agent=client.user_agent,
             ip_address=client.ip_address,
-        )
-        await users_repo.record_successful_login(
-            self._session, candidate.id, new_password_hash=new_hash
         )
         await self._session.commit()
         logger.info(
