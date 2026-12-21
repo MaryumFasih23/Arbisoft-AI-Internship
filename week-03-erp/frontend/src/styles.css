@@ -365,6 +365,8 @@ h3 {
 }
 
 .table-region {
+  /* Contains visually hidden text, which would otherwise widen the page. */
+  position: relative;
   overflow-x: auto;
 }
 
