@@ -83,6 +83,20 @@ class TestUserConstraints:
             ),
         )
 
+    @pytest.mark.parametrize("change", [{"is_active": False}, {"role_id": 2}])
+    async def test_database_protects_primary_admin(
+        self, db_session: AsyncSession, change: dict[str, object]
+    ) -> None:
+        admin = await create_user(db_session, role=RoleName.ADMIN)
+        await db_session.execute(
+            update(User).where(User.id == admin.id).values(is_primary_admin=True)
+        )
+        await db_session.commit()
+
+        with pytest.raises(IntegrityError):
+            await db_session.execute(update(User).where(User.id == admin.id).values(change))
+        await db_session.rollback()
+
     async def test_rejects_unknown_role(self, db_session: AsyncSession) -> None:
         await _assert_integrity_error(
             db_session,
