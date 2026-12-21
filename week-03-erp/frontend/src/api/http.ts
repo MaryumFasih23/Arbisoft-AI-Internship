@@ -9,6 +9,8 @@ export interface RequestOptions {
   body?: unknown;
   signal?: AbortSignal;
   accessToken?: string;
+  /** Let the request finish even if the page is reloaded or closed meanwhile. */
+  keepalive?: boolean;
 }
 
 interface ErrorEnvelope {
@@ -18,7 +20,7 @@ interface ErrorEnvelope {
 /** Send one request and turn every failure into an ApiError or a NetworkError. */
 export async function sendRequest<Result>(
   path: string,
-  { method = "GET", query, body, signal, accessToken }: RequestOptions = {},
+  { method = "GET", query, body, signal, accessToken, keepalive }: RequestOptions = {},
 ): Promise<Result> {
   // The custom header proves to the API that a script of this origin sent the request.
   const headers: Record<string, string> = { "X-Requested-With": "erp-web" };
@@ -32,6 +34,7 @@ export async function sendRequest<Result>(
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
+      keepalive,
     });
   } catch (error) {
     if (signal?.aborted) throw error;

@@ -241,7 +241,10 @@ export class SessionManager {
 }
 
 async function rotateRefreshCookie(): Promise<TokenResponse> {
-  const refresh = () => sendRequest<TokenResponse>("/auth/refresh", { method: "POST" });
+  // Without keepalive, reloading the page now would discard the replacement cookie after the
+  // server has already retired the old one, and the user would be signed out.
+  const refresh = () =>
+    sendRequest<TokenResponse>("/auth/refresh", { method: "POST", keepalive: true });
   try {
     return await refresh();
   } catch (error) {
