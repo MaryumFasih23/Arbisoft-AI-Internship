@@ -77,6 +77,9 @@ class Settings(BaseSettings):
 
     # Daily removal of inactive users, run by the separate cleanup process (app.jobs.cleanup).
     inactive_user_threshold_days: int = Field(default=7, ge=1, le=3650)
+    # The same process deactivates staff who logged in on the previous business day but were
+    # active for less than this in total that day.
+    staff_min_daily_activity_minutes: int = Field(default=10, ge=1, le=1440)
     cleanup_time_utc: time = time(2, 0)
     cleanup_interval_hours: int = Field(default=24, ge=1, le=168)
     cleanup_batch_size: int = Field(default=500, ge=1, le=5000)
@@ -162,6 +165,10 @@ class Settings(BaseSettings):
     @property
     def inactive_user_threshold(self) -> timedelta:
         return timedelta(days=self.inactive_user_threshold_days)
+
+    @property
+    def staff_min_daily_activity(self) -> timedelta:
+        return timedelta(minutes=self.staff_min_daily_activity_minutes)
 
     @property
     def session_retention(self) -> timedelta:

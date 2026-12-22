@@ -12,7 +12,8 @@ and a single-page React frontend.
 - **Customers** see their account; their logins feed the statistics.
 - **Sessions** end after 10 minutes without a refresh and can be revoked at any time.
 - **Cleanup** removes accounts without activity for seven days, once a day, and keeps their history.
-  It also deletes sessions 30 days after they expired.
+  It deactivates staff who logged in the previous day but were active for less than 10 minutes, and
+  deletes sessions 30 days after they expired. It can also be run by hand at any time.
 
 ## Tech stack
 
@@ -53,7 +54,7 @@ app/
   repositories/ # SQL queries, returning lightweight immutable records
   schemas/      # Pydantic request and response models
   services/     # use cases and transaction boundaries (authentication, admin bootstrap)
-  jobs/         # processes that run beside the API: the inactive-user cleanup
+  jobs/         # processes that run beside the API: the daily cleanup
   main.py       # application factory
 migrations/     # Alembic migration scripts
 scripts/        # operational tooling (load testing)
@@ -167,14 +168,21 @@ location /api/ {
 }
 ```
 
-### Running the inactive-user cleanup
+### Running the cleanup
 
 ```bash
 python -m app.jobs.cleanup schedule   # keep running; cleans up at the configured time
-python -m app.jobs.cleanup run        # clean up once, now
+python -m app.jobs.cleanup run        # clean up once, now (ad hoc)
 ```
 
-See [Inactive-user cleanup](#inactive-user-cleanup) for the rules it follows.
+Both commands run the same job. To schedule it with cron instead of the `schedule` process:
+
+```cron
+0 2 * * * cd /srv/erp && .venv/bin/python -m app.jobs.cleanup run >> /var/log/erp-cleanup.log 2>&1
+```
+
+The command exits with 1 if the run failed. See [Inactive-user cleanup](#inactive-user-cleanup) for the
+rules it follows.
 
 ### Deployment notes
 
@@ -324,7 +332,9 @@ days counts once, so its unique count is not the sum of the daily ones.
 
 ## Inactive-user cleanup
 
-A user without activity for `INACTIVE_USER_THRESHOLD_DAYS` (default 7) is removed.
+Each run has two steps. First, a user without activity for `INACTIVE_USER_THRESHOLD_DAYS` (default 7)
+is removed. Then [staff with too little activity](#low-activity-staff) on the previous business day are
+deactivated.
 
 - **Activity** is the latest of: account creation, reactivation by an admin, login, and session
   refresh. Any other request can follow the last of these by `ACCESS_TOKEN_TTL_SECONDS` at most,
@@ -350,6 +360,28 @@ its sessions in one transaction. A removed user:
 There is no permanent deletion. Personal data of removed users is therefore retained; if a retention
 policy requires erasure, the name and email of the row can be anonymised without affecting history.
 
+### Low-activity staff
+
+A staff member who logged in on the previous business day but was active for less than
+`STAFF_MIN_DAILY_ACTIVITY_MINUTES` (default 10) in total that day is deactivated, exactly as an admin
+would: the account stays visible, its sessions are revoked, and an admin can reactivate it.
+
+- **Previous business day:** the last calendar day in `BUSINESS_TIMEZONE` that ended before the
+  scheduled time, or before the moment of a manual run.
+- **Logged in:** at least one session started during that day. Staff who did not log in are not
+  checked; seven days without a login lead to removal instead.
+- **Activity** is the time between a session's login and its last refresh, the span in which the
+  server saw it in use, clipped to the day. A session that began the evening before counts from
+  midnight. Sessions open at the same time are merged, so two tabs do not double the time.
+- **Boundary:** exactly 10 minutes is enough; one microsecond less is not.
+- **Changed since:** a user who was created, reactivated or given a new role since the day began is
+  skipped, so the job never overrides an admin's decision with activity from before it.
+- **The primary admin** is never deactivated: the query only selects staff, and a check constraint
+  forbids it.
+- **History is kept:** nothing is deleted. Sessions stay (revoked as `user_deactivated`), and so do
+  attendance and role history. Each run stores the day it checked and how many staff it deactivated,
+  and logs the IDs of the deactivated users.
+
 ### Old sessions
 
 The same process deletes sessions `SESSION_RETENTION_DAYS` (default 30) after they expired, in batches
@@ -371,8 +403,10 @@ up is caught up at the next start. An external scheduler such as cron can call `
   tries again after `CLEANUP_RETRY_SECONDS`.
 - **A user who becomes active is kept:** a login locks the user row. The cleanup skips locked rows and
   re-checks a row that changed; a login that arrives after the removal is refused.
-- **Repeatable:** removed users are never selected again, so running it twice changes nothing.
-- **Audit:** every run is stored with its status, cut-off and count, and logged as structured JSON.
+- **Repeatable:** removed and deactivated users are never selected again, so running it twice changes
+  nothing. A manual run can be repeated at any time; only scheduled times are limited to one run.
+- **Audit:** every run is stored with its status, cut-off, checked day and counts, and logged as
+  structured JSON with `trigger` set to `scheduled` or `manual`.
 
 Existing accounts get a full seven days from the migration that introduces the cleanup.
 
@@ -461,6 +495,8 @@ erDiagram
         varchar status "running, completed, failed"
         timestamptz inactive_since
         integer removed_users
+        date activity_date "business day checked for low activity"
+        integer deactivated_staff
         timestamptz started_at
         timestamptz finished_at
         varchar error_type
@@ -488,7 +524,8 @@ Key decisions:
   `is_first_login`, so reports read only the index entries of the requested days.
 - **Indexes follow query patterns:** active sessions per user (partial index on
   `revoked_at IS NULL`), deletion of old sessions (`expires_at`, and references to a session), daily statistics (`attendance_date`,
-  `login_date`), inactive-user cleanup (latest sign-in, and last refresh per user) and per-user role history.
+  `login_date`), inactive-user cleanup (latest sign-in, and last refresh per user), logins of a day for
+  the low-activity check (`created_at`) and per-user role history.
 - **Integrity in the database.** Check constraints enforce lower-case emails, non-blank names,
   consistent revocation fields, valid revocation reasons and idle expiry within absolute expiry.
 - All timestamps are `TIMESTAMPTZ` and every connection runs with `timezone = UTC`.
@@ -573,13 +610,16 @@ consecutive runs, production Argon2 settings:
 - **Memory:** 84 MB at start, 361 MB while hashing four passwords, 100 MB and 99 MB after the first and
   second run, so nothing accumulates.
 - **Cleanup:** removing 10,000 users took 3.1 seconds in 20 batches; repeating the run took 31 ms and
-  changed nothing.
+  changed nothing. With 10,000 staff and 300,000 sessions, checking the 3,298 staff who logged in the
+  previous day and deactivating 440 of them took 0.6 seconds; the query itself took 72 ms.
 
 These figures describe one machine and are not a capacity claim. Scale by running more workers or
 instances behind a load balancer.
 
 ## Known limitations
 
+- The low-activity check can count up to 2 minutes less than a person actually spent, because the page
+  reports activity at most every 2 minutes. It never counts more.
 - An unattended page signs out 8 to 10 minutes after the last interaction, because activity is reported
   to the server at most every 2 minutes.
 - Attendance shows that a session stayed active, not that somebody was working.

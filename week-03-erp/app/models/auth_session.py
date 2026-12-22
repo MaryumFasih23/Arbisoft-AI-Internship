@@ -44,6 +44,8 @@ class AuthSession(Base):
         ),
         # Answers "when was this user last active?" for the inactive-user cleanup.
         Index("ix_auth_sessions_user_id_last_refreshed_at", "user_id", "last_refreshed_at"),
+        # Finds the logins of one business day for the low-activity check.
+        Index("ix_auth_sessions_created_at", "created_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)

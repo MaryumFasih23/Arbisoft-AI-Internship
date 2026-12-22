@@ -77,3 +77,13 @@ def test_settings_are_validated(make_settings: SettingsFactory) -> None:
             session_idle_timeout_seconds=86_400,
             session_absolute_lifetime_seconds=172_800,
         )
+
+
+def test_staff_activity_minimum_is_configurable(make_settings: SettingsFactory) -> None:
+    assert make_settings().staff_min_daily_activity == timedelta(minutes=10)
+    assert make_settings(staff_min_daily_activity_minutes=25).staff_min_daily_activity == timedelta(
+        minutes=25
+    )
+    for invalid in (0, 1441):
+        with pytest.raises(ValidationError):
+            make_settings(staff_min_daily_activity_minutes=invalid)

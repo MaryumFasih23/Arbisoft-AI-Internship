@@ -1,6 +1,7 @@
-"""Daily cleanup of inactive users and expired sessions, separate from the API.
+"""Daily cleanup, separate from the API: removes inactive users, deactivates staff with too
+little activity on the previous business day, and deletes expired sessions.
 
-python -m app.jobs.cleanup run        # once, now (manual use or an external scheduler)
+python -m app.jobs.cleanup run        # once, now (ad hoc, or from cron)
 python -m app.jobs.cleanup schedule   # keep running and clean up at the configured times
 """
 
