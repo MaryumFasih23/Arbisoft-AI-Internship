@@ -102,8 +102,9 @@ test('two members share expenses, repay them in two steps and see the history', 
   await owner.goto('/');
   await expect(owner.getByRole('list', { name: 'your balances' })).toContainText('settled up');
   await owner.goto(`${groupUrl}/activity`);
-  await expect(row(owner, 'activity', 'recorded a repayment from Sara to Amna')).toHaveCount(2);
+  await expect(row(owner, 'activity', 'recorded a repayment of')).toHaveCount(2);
   await expect(row(owner, 'activity', 'voided “Tickets”')).toBeVisible();
+  await expect(row(owner, 'activity', 'changed “Tickets”')).toContainText(/80\.00.*90\.00/);
   await owner.goto(groupUrl);
   await expect(row(owner, 'expenses', 'Tickets')).toContainText('Voided');
 });

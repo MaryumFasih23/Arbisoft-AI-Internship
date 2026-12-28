@@ -102,6 +102,14 @@ A settlement records a repayment that was already made outside the application. 
 - The group row is locked while a repayment is checked and saved, so parallel requests cannot repay more than is owed. Expense changes use the same lock.
 - `Idempotency-Key` works in the same way as for expenses.
 
+## Activity history
+
+Every change to a group, its members, invitations, expenses and settlements is recorded with the person, the action, the record, the time and the relevant values before and after.
+
+- An entry is saved in the transaction of its change. If one of them fails, neither is kept.
+- Refused changes and edits that change nothing are not recorded.
+- Entries never contain email addresses, tokens or passwords. Only members can read them.
+
 ## Database
 
 The ten tables follow the ERD in the scope document. The main rules are enforced by PostgreSQL as well as the API:
