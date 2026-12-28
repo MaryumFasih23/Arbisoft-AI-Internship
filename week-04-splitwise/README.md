@@ -4,11 +4,11 @@ A web application for recording shared costs in a group and seeing who owes whom
 
 ## Stack
 
-| Part     | Tools                                                               |
-| -------- | ------------------------------------------------------------------- |
-| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query |
-| Backend  | Node.js, Express, TypeScript, Zod, PostgreSQL, Prisma               |
-| Quality  | ESLint, Prettier, Jest, Supertest, React Testing Library            |
+| Part     | Tools                                                                |
+| -------- | -------------------------------------------------------------------- |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query  |
+| Backend  | Node.js, Express, TypeScript, Zod, PostgreSQL, Prisma, Nodemailer    |
+| Quality  | ESLint, Prettier, Jest, Supertest, React Testing Library, Playwright |
 
 ## Structure
 
@@ -19,12 +19,14 @@ backend/
   src/lib          Logger and error types
   src/middleware   Request logging and error handling
   src/modules      One folder per feature: routes, controller, service, schemas
+  scripts          Local mail catcher
   tests            Unit and integration tests
 frontend/
   src/app          Routes and page shell
   src/components   Shared interface components
   src/features     One folder per feature
   src/lib          API client and query configuration
+e2e/               Playwright tests of the whole application
 ```
 
 The frontend calls the API under `/api` on its own origin. Vite proxies those requests during development, and a reverse proxy does the same in production.
@@ -32,6 +34,20 @@ The frontend calls the API under `/api` on its own origin. Vite proxies those re
 ## Configuration
 
 The backend validates its environment at startup and stops with a list of invalid variables. [backend/.env.example](backend/.env.example) describes each one.
+
+## Authentication
+
+- Passwords are hashed with Argon2id. Refresh, verification and reset tokens are stored as SHA-256 hashes.
+- The access token lasts 10 minutes and stays in memory. The refresh token lasts 7 days in an HttpOnly, SameSite=Strict cookie that is sent only to `/api/auth`.
+- Every refresh replaces the refresh token. If a replaced token is used again more than 10 seconds later, the session ends.
+- Protected requests also check the session in the database, so logging out or resetting a password takes effect immediately.
+- Requests to `/api/auth` must come from the address in `APP_URL`, which protects the cookie against cross-site requests.
+- Registration, recovery and login answers do not reveal whether an email address has an account.
+- Emailed links work once. Their token follows a `#`, so it never reaches a server log.
+
+Rate limits are counted in the memory of each API instance. Running several instances needs a shared store, such as Redis, for `express-rate-limit`.
+
+Emails are sent over the SMTP server in `SMTP_URL`. During development a small mail catcher receives them instead.
 
 ## Database
 
@@ -60,4 +76,4 @@ Every failed request returns the same shape. `fields` is present only for valida
 
 ## Checks
 
-`npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build` cover both workspaces. GitHub Actions runs them for every pull request.
+`npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build` cover both workspaces. `npm run test:e2e` runs the production builds in Chromium. GitHub Actions runs them for every pull request.
