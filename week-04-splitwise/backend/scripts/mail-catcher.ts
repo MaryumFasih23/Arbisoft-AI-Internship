@@ -3,8 +3,8 @@ import { simpleParser } from 'mailparser';
 import { SMTPServer } from 'smtp-server';
 
 // Receives the emails of the local API and lists them at http://localhost:8025.
-const SMTP_PORT = 1025;
-const HTTP_PORT = 8025;
+const SMTP_PORT = Number(process.env.MAIL_SMTP_PORT ?? 1025);
+const HTTP_PORT = Number(process.env.MAIL_HTTP_PORT ?? 8025);
 const MAX_MESSAGES = 100;
 
 interface Message {

@@ -12,7 +12,7 @@ export function captureEmails() {
   const emails: Email[] = [];
   jest.spyOn(mailer, 'sendMail').mockImplementation((email) => {
     emails.push(email as Email);
-    return undefined as never;
+    return undefined;
   });
 
   return async (to: string) => {
