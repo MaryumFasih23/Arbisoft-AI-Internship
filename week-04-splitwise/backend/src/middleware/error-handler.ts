@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
-import { AppError, notFound } from '../lib/errors';
+import { Prisma } from '../generated/prisma/client';
+import { AppError, conflict, notFound } from '../lib/errors';
 import { logger } from '../lib/logger';
 
 export const notFoundHandler: RequestHandler = () => {
@@ -28,9 +29,17 @@ function fromBodyParserError(error: Error) {
   return undefined;
 }
 
+// Covers races that pass the service checks and are stopped by a database constraint.
+function fromPrismaError(error: Prisma.PrismaClientKnownRequestError) {
+  if (error.code === 'P2002') return conflict('ALREADY_EXISTS', 'This record already exists.');
+  if (error.code === 'P2025') return notFound();
+  return undefined;
+}
+
 function toAppError(error: unknown) {
   if (error instanceof AppError) return error;
   if (error instanceof ZodError) return fromZodError(error);
+  if (error instanceof Prisma.PrismaClientKnownRequestError) return fromPrismaError(error);
   if (error instanceof Error) return fromBodyParserError(error);
   return undefined;
 }

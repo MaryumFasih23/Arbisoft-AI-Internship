@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { env } from './config/env';
 import { logger } from './lib/logger';
+import { prisma } from './lib/prisma';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -25,6 +26,7 @@ function shutdown(signal: string) {
   server.close((error) => {
     if (error) logger.error({ err: error }, 'Failed to close the server');
     process.exitCode = error ? 1 : 0;
+    void prisma.$disconnect();
   });
 }
 

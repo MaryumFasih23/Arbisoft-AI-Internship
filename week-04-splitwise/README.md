@@ -7,13 +7,14 @@ A web application for recording shared costs in a group and seeing who owes whom
 | Part     | Tools                                                               |
 | -------- | ------------------------------------------------------------------- |
 | Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query |
-| Backend  | Node.js, Express, TypeScript, Zod                                   |
+| Backend  | Node.js, Express, TypeScript, Zod, PostgreSQL, Prisma               |
 | Quality  | ESLint, Prettier, Jest, Supertest, React Testing Library            |
 
 ## Structure
 
 ```
 backend/
+  prisma           Schema, migrations and demo data
   src/config       Environment validation
   src/lib          Logger and error types
   src/middleware   Request logging and error handling
@@ -31,6 +32,23 @@ The frontend calls the API under `/api` on its own origin. Vite proxies those re
 ## Configuration
 
 The backend validates its environment at startup and stops with a list of invalid variables. [backend/.env.example](backend/.env.example) describes each one.
+
+## Database
+
+The ten tables follow the ERD in the scope document. The main rules are enforced by PostgreSQL as well as the API:
+
+- Amounts are stored as whole minor units in `BIGINT` columns and must be positive.
+- A user has one membership per group. Leaving changes its status, so earlier expenses keep their member.
+- Payers and settlement members are tied to the group by composite foreign keys.
+- An email has at most one pending invitation per group.
+- An idempotency key can be used once per user and group.
+- Financial records are voided instead of deleted, and foreign keys block deleting anything they refer to.
+
+`auth_sessions` has two columns that are not in the ERD, `previous_token_hash` and `rotated_at`. They let the API detect a refresh token that is used again after it was replaced.
+
+The database cannot check that the member of an expense split belongs to the group of the expense, or that splits add up to the total. The expense service has to check both.
+
+Tests run against the separate database in `TEST_DATABASE_URL`. They refuse to start unless its name contains `test`.
 
 ## Errors
 
