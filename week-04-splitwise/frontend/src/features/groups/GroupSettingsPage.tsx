@@ -29,7 +29,7 @@ function OwnerSettings({ group }: { group: Group }) {
                 <div className="flex flex-wrap gap-2">
                   <ConfirmButton
                     label="Make owner"
-                    accessibleLabel={`Make ${member.displayName} the owner`}
+                    accessibleLabel={`Make owner: ${member.displayName}`}
                     title={`Make ${member.displayName} the owner?`}
                     message="You will stay in the group as a member and can no longer manage it."
                     onConfirm={() =>

@@ -48,7 +48,7 @@ test('a group owner invites a second user, who joins with limited permissions', 
   expect(response.status()).toBe(403);
 
   await owner.reload();
-  await owner.getByRole('button', { name: 'Make Sara the owner' }).click();
+  await owner.getByRole('button', { name: 'Make owner: Sara' }).click();
   await owner.getByRole('dialog').getByRole('button', { name: 'Make owner' }).click();
   await owner.getByRole('button', { name: 'Leave group' }).click();
   await owner.getByRole('dialog').getByRole('button', { name: 'Leave group' }).click();
