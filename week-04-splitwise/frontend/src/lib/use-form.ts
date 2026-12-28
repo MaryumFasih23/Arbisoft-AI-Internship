@@ -61,5 +61,7 @@ export function useForm<Values extends Record<string, string>, Output>(
       }
     };
 
-  return { field, handleSubmit, submitting, formError, values };
+  const reset = () => setValues(initialValues);
+
+  return { field, handleSubmit, submitting, formError, reset };
 }

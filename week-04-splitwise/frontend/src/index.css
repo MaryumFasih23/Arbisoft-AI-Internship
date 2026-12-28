@@ -15,6 +15,8 @@
   --color-danger-soft: #fbeceb;
   --color-success: #1b6e45;
   --color-success-soft: #e8f4ee;
+  --color-highlight: #7a4a00;
+  --color-highlight-soft: #fdf0d8;
 }
 
 @layer base {
