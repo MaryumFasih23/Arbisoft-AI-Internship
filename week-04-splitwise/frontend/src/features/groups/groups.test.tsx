@@ -110,14 +110,14 @@ describe('group pages', () => {
   });
 
   it('asks before removing a member and shows why it failed', async () => {
-    const remove = jest.fn(() => failure(409, 'BALANCE_CHECK_UNAVAILABLE', 'Not possible yet.'));
+    const remove = jest.fn(() => failure(409, 'BALANCE_NOT_ZERO', 'The balance must be zero.'));
     renderApp('/groups/g1/settings', { ...groupApi, 'DELETE /groups/g1/members/m2': remove });
 
     await user.click(await screen.findByRole('button', { name: 'Remove Sara' }));
     const dialog = screen.getByRole('dialog', { name: 'Remove Sara?' });
     expect(remove).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Not possible yet.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The balance must be zero.');
   });
 
   it('offers members only the option to leave', async () => {

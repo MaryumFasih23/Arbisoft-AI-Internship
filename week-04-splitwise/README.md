@@ -64,7 +64,7 @@ Emails are sent over the SMTP server in `SMTP_URL`. During development a small m
 - A person who returns gets their earlier membership back.
 - Archived groups are read-only.
 
-Leaving, removing a member and archiving require a zero balance. Balances are not calculated yet, so `modules/balances` refuses these actions as soon as a member or group has expenses or settlements that are not voided.
+Leaving and removing a member require that member's balance to be zero. Archiving requires it for everyone.
 
 ## Expenses
 
@@ -81,6 +81,17 @@ Leaving, removing a member and archiving require a zero balance. Balances are no
 - An expense, its shares and its history entry are saved in one transaction.
 
 `backend/src/lib/currency.ts` lists the currencies whose smallest unit is not 1/100. The API returns it as `minorDigits`, so every browser formats amounts in the same way.
+
+## Balances
+
+`Net balance = expenses paid - expense shares + settlements sent - settlements received`
+
+- Balances are never stored. One query adds up the active records of a group, so they cannot drift from the history. Voided records do not count.
+- Every financial change is checked in its own transaction: the balances of the group must add up to zero, and people who have left must stay at zero. Otherwise it is undone.
+- The dashboard adds up groups with the same currency only.
+- Suggested repayments match the largest debt with the largest credit, using two priority queues. A group of n people needs at most n - 1 repayments, found in O(n log n). The result is not guaranteed to be the smallest possible number.
+
+Reading a balance takes longer as a group collects records. With 2,000 expenses and 20,000 shares it took about 50 ms on a laptop. Storing running totals would be the next step for much larger groups.
 
 ## Database
 

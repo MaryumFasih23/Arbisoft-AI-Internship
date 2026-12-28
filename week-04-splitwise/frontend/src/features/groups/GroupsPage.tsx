@@ -7,6 +7,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { Section } from '../../components/Section';
 import { Tag } from '../../components/Tag';
 import { ActivityList } from '../activity/ActivityList';
+import { CurrencyBalances } from '../balances/CurrencyBalances';
 import { useUser } from '../auth/auth-context';
 import { useGroups, useRecentActivity, type Group } from './groups-api';
 
@@ -44,6 +45,7 @@ export function GroupsPage() {
           </Link>
         }
       />
+      <CurrencyBalances />
       <div className="grid gap-10 lg:grid-cols-[3fr_2fr]">
         <Section title={archived ? 'Archived groups' : 'Your groups'}>
           <PagedList

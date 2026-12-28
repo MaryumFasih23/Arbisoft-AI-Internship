@@ -27,3 +27,5 @@ export async function createTeam(app: ReturnType<typeof createApp>) {
     asOutsider: asOutsider!,
   };
 }
+
+export type Team = Awaited<ReturnType<typeof createTeam>>;

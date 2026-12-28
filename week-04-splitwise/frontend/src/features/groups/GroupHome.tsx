@@ -6,6 +6,7 @@ import type { Group } from './groups-api';
 
 const tabs = [
   { to: '.', label: 'Expenses' },
+  { to: 'balances', label: 'Balances' },
   { to: 'activity', label: 'Activity' },
 ];
 

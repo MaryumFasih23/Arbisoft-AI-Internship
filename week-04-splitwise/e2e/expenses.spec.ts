@@ -55,6 +55,12 @@ test('two members share expenses with every way of splitting', async ({ browser 
   await submitExpense(member);
   await expect(row(member, 'expenses', 'Tickets')).toContainText('80.00');
 
+  // Amna paid 160.01 and owes 130.01 or 130.00 of it, depending on who got the last cent.
+  await member.getByRole('link', { name: 'Balances' }).click();
+  await expect(row(member, 'balances', 'Sara')).toContainText(/Owes PKR.(30\.01|30\.00)/);
+  await expect(row(member, 'suggested repayments', 'Sara pays Amna')).toBeVisible();
+  await member.getByRole('link', { name: 'Expenses', exact: true }).click();
+
   // Members cannot change the expenses of others, but the owner can.
   await row(member, 'expenses', 'Fuel').getByRole('link').click();
   await expect(member.getByRole('heading', { name: 'Fuel' })).toBeVisible();

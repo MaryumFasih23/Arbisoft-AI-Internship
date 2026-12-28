@@ -1,9 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { createApp } from '../../src/app';
 import { prisma } from '../../src/lib/prisma';
 import { actAs, captureEmails, tokenFrom, type Client } from '../client';
 import { createGroup, createUser, uniqueEmail } from '../factories';
+import { withFailingHistory } from '../finance';
 import { createTeam } from '../team';
 
 let app: ReturnType<typeof createApp>;
@@ -20,28 +20,6 @@ async function invite(asOwner: Client, path: string, email: string) {
   const emails = await emailsTo(email);
   return { id: (response.body as { id: string }).id, token: tokenFrom(emails.at(-1)) };
 }
-
-const addExpense = ({
-  groupId,
-  owner,
-  ownerMember,
-  membership,
-}: Awaited<ReturnType<typeof createTeam>>) =>
-  prisma.expense.create({
-    data: {
-      groupId,
-      payerId: ownerMember.id,
-      createdBy: owner.id,
-      amountMinor: 1_000n,
-      category: 'Food',
-      expenseDate: new Date('2026-01-15'),
-      description: 'Dinner',
-      splitType: 'EQUAL',
-      idempotencyKey: randomUUID(),
-      requestHash: 'x'.repeat(64),
-      splits: { create: { memberId: membership.id, amountMinor: 1_000n } },
-    },
-  });
 
 describe('groups', () => {
   it('makes the creator the owner and first member', async () => {
@@ -333,36 +311,12 @@ describe('leaving, removing and ownership', () => {
     ).resolves.toMatchObject({ status: 'ACTIVE' });
   });
 
-  it('blocks leaving, removing and archiving while balances cannot be checked', async () => {
-    const data = await createTeam(app);
-    const { asOwner, asMember, membership, path } = data;
-    const expense = await addExpense(data);
-    const requests = () => [
-      asMember('delete', `${path}/members/${membership.id}`),
-      asOwner('delete', `${path}/members/${membership.id}`),
-      asOwner('post', `${path}/archive`),
-    ];
-
-    for (const { status, body } of await Promise.all(requests())) {
-      expect(status).toBe(409);
-      expect(body).toMatchObject({ error: { code: 'BALANCE_CHECK_UNAVAILABLE' } });
-    }
-
-    await prisma.expense.update({ where: { id: expense.id }, data: { voidedAt: new Date() } });
-    expect((await asOwner('post', `${path}/archive`)).status).toBe(200);
-  });
-
   it('saves nothing when recording the activity fails', async () => {
     const { asOwner, path, groupId } = await createTeam(app);
     const longName = 'x'.repeat(100);
-    await prisma.$executeRawUnsafe(
-      `ALTER TABLE activity_logs ADD CONSTRAINT "fail_${groupId}" CHECK (group_id <> '${groupId}') NOT VALID`,
-    );
-    try {
+    await withFailingHistory(groupId, async () => {
       expect((await asOwner('patch', path, { name: longName })).status).toBe(500);
-    } finally {
-      await prisma.$executeRawUnsafe(`ALTER TABLE activity_logs DROP CONSTRAINT "fail_${groupId}"`);
-    }
+    });
     expect((await asOwner('get', path)).body).toMatchObject({ name: 'Flat' });
   });
 });
