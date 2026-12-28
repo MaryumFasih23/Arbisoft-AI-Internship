@@ -49,6 +49,22 @@ Rate limits are counted in the memory of each API instance. Running several inst
 
 Emails are sent over the SMTP server in `SMTP_URL`. During development a small mail catcher receives them instead.
 
+## Groups
+
+| Action                                            | Owner          | Member |
+| ------------------------------------------------- | -------------- | ------ |
+| View the group, its members and activity          | Yes            | Yes    |
+| Rename, invite, remove members, transfer, archive | Yes            | No     |
+| Leave                                             | After transfer | Yes    |
+
+- The API checks every permission. People outside a group get "not found", so they cannot learn that it exists.
+- Changes to a group lock its row, so parallel requests are checked against current data.
+- An invitation works only for the account with the invited email address. It expires after 7 days, and sending it again replaces the link.
+- A person who returns gets their earlier membership back.
+- Archived groups are read-only.
+
+Leaving, removing a member and archiving require a zero balance. Balances are not calculated yet, so `modules/balances` refuses these actions as soon as a member or group has expenses or settlements that are not voided.
+
 ## Database
 
 The ten tables follow the ERD in the scope document. The main rules are enforced by PostgreSQL as well as the API:
