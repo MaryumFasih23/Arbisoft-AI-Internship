@@ -1,16 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../src/lib/prisma';
+import { hashPassword } from '../src/modules/auth/password';
+import { PASSWORD } from './client';
 
 // Unique data lets test files share the database and run in parallel.
 export const uniqueEmail = () => `${randomUUID()}@example.com`;
 
-export const createUser = (displayName = 'Test User') =>
+const passwordHash = hashPassword(PASSWORD);
+
+export const createUser = async (data: { displayName?: string; verifiedAt?: null } = {}) =>
   prisma.user.create({
     data: {
       email: uniqueEmail(),
-      displayName,
-      passwordHash: 'not-a-real-hash',
+      displayName: 'Test User',
+      passwordHash: await passwordHash,
       verifiedAt: new Date(),
+      ...data,
     },
   });
 
