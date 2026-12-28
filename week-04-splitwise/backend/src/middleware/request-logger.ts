@@ -13,7 +13,7 @@ export const requestLogger = pinoHttp<Request>({
   },
   customProps: (req) => {
     const route = req.route as { path: string } | undefined;
-    return { route: route ? `${req.baseUrl}${route.path}` : 'unmatched' };
+    return route ? { route: `${req.baseUrl}${route.path}` } : {};
   },
   customLogLevel: (_req, res, error) => {
     if (error || res.statusCode >= 500) return 'error';
