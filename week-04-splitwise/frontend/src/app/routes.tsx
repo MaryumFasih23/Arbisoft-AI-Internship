@@ -7,10 +7,15 @@ import { ProtectedRoute } from '../features/auth/ProtectedRoute';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { VerifyEmailPage } from '../features/auth/VerifyEmailPage';
+import { CreateGroupPage } from '../features/groups/CreateGroupPage';
+import { GroupLayout } from '../features/groups/GroupLayout';
+import { GroupPage } from '../features/groups/GroupPage';
+import { GroupSettingsPage } from '../features/groups/GroupSettingsPage';
+import { GroupsPage } from '../features/groups/GroupsPage';
+import { InvitationPage } from '../features/invitations/InvitationPage';
 import { ProfilePage } from '../features/profile/ProfilePage';
 import { AppLayout } from './AppLayout';
 import { ErrorPage } from './ErrorPage';
-import { HomePage } from './HomePage';
 import { NotFoundPage } from './NotFoundPage';
 
 export const routes: RouteObject[] = [
@@ -29,6 +34,7 @@ export const routes: RouteObject[] = [
           { path: 'register', element: <RegisterPage /> },
         ],
       },
+      { path: 'invitations', element: <InvitationPage /> },
       { path: 'verify-email', element: <VerifyEmailPage /> },
       { path: 'forgot-password', element: <ForgotPasswordPage /> },
       { path: 'reset-password', element: <ResetPasswordPage /> },
@@ -38,7 +44,16 @@ export const routes: RouteObject[] = [
           {
             element: <AppLayout />,
             children: [
-              { index: true, element: <HomePage /> },
+              { index: true, element: <GroupsPage /> },
+              { path: 'groups/new', element: <CreateGroupPage /> },
+              {
+                path: 'groups/:groupId',
+                element: <GroupLayout />,
+                children: [
+                  { index: true, element: <GroupPage /> },
+                  { path: 'settings', element: <GroupSettingsPage /> },
+                ],
+              },
               { path: 'profile', element: <ProfilePage /> },
             ],
           },

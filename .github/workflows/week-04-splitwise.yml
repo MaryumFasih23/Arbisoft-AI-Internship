@@ -116,5 +116,5 @@ jobs:
         if: failure()
         with:
           name: playwright-report
-          path: week-04-splitwise/e2e/playwright-report
+          path: week-04-splitwise/playwright-report
           retention-days: 7

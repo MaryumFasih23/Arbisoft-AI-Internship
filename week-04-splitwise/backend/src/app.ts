@@ -4,10 +4,13 @@ import express from 'express';
 import helmet from 'helmet';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
-import { apiLimiter } from './middleware/rate-limit';
+import { apiLimiter, inviteLimiter } from './middleware/rate-limit';
 import { requestLogger } from './middleware/request-logger';
+import { activityRouter } from './modules/activity/activity.routes';
 import { createAuthRouter } from './modules/auth/auth.routes';
+import { createGroupsRouter } from './modules/groups/groups.routes';
 import { healthRouter } from './modules/health/health.routes';
+import { createInvitationsRouter } from './modules/invitations/invitations.routes';
 import { usersRouter } from './modules/users/users.routes';
 
 export function createApp() {
@@ -24,6 +27,12 @@ export function createApp() {
   app.use('/api', apiLimiter());
   app.use('/api/auth', createAuthRouter());
   app.use('/api/me', usersRouter);
+
+  // Shared, because sending and resending count towards the same limit.
+  const limitInvites = inviteLimiter();
+  app.use('/api/groups', createGroupsRouter(limitInvites));
+  app.use('/api/invites', createInvitationsRouter(limitInvites));
+  app.use('/api/activity', activityRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
