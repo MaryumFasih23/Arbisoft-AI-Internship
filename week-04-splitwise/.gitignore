@@ -1,0 +1,30 @@
+# Local reference material
+diagrams/
+prompts.md
+code-guide.md
+*.docx
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build outputs and generated code
+dist/
+backend/src/generated/
+
+# Tests
+coverage/
+test-results/
+playwright-report/
+
+# Logs and temporary files
+*.log
+*.tsbuildinfo
+*.tmp
+.tmp/
+.DS_Store
+Thumbs.db
