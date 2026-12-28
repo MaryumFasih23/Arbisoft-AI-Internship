@@ -5,6 +5,7 @@ import { toDay } from '../../lib/money';
 import { toPage } from '../../lib/pagination';
 import { prisma } from '../../lib/prisma';
 import { recordActivity } from '../activity/activity.service';
+import { requireValidBalances } from '../balances/balances.service';
 import { changeGroup, requireMember } from '../groups/group-access';
 import type { ExpenseInput, ListExpensesQuery } from './expenses.schemas';
 import { calculateShares } from './split';
@@ -198,6 +199,7 @@ export function createExpense(
       action: 'created',
       afterData: toSnapshot(expense),
     });
+    await requireValidBalances(tx, groupId);
     return { expense: toExpense(expense, group, userId), isNew: true };
   });
 }
@@ -259,6 +261,7 @@ export function updateExpense(
       beforeData: toSnapshot(before),
       afterData: toSnapshot(after),
     });
+    await requireValidBalances(tx, groupId);
     return toExpense(after, group, userId);
   });
 }
@@ -278,6 +281,7 @@ export function voidExpense(expenseId: string, userId: string, version: number) 
       action: 'voided',
       beforeData: toSnapshot(before),
     });
+    await requireValidBalances(tx, group.id);
     return toExpense(expense, group, userId);
   });
 }

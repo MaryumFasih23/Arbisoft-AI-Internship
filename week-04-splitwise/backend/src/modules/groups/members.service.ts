@@ -47,7 +47,7 @@ export async function removeMember(groupId: string, userId: string, memberId: st
     if (member.userId === group.ownerId) {
       throw conflict('OWNER_CANNOT_LEAVE', 'Transfer the ownership before leaving the group.');
     }
-    await requireSettledMember(tx, memberId);
+    await requireSettledMember(tx, groupId, memberId);
 
     await tx.groupMember.update({
       where: { id: memberId },

@@ -8,6 +8,7 @@ import { apiLimiter, inviteLimiter } from './middleware/rate-limit';
 import { requestLogger } from './middleware/request-logger';
 import { activityRouter } from './modules/activity/activity.routes';
 import { createAuthRouter } from './modules/auth/auth.routes';
+import { balancesRouter } from './modules/balances/balances.routes';
 import { expensesRouter } from './modules/expenses/expenses.routes';
 import { createGroupsRouter } from './modules/groups/groups.routes';
 import { healthRouter } from './modules/health/health.routes';
@@ -34,6 +35,7 @@ export function createApp() {
   app.use('/api/groups', createGroupsRouter(limitInvites));
   app.use('/api/invites', createInvitationsRouter(limitInvites));
   app.use('/api/expenses', expensesRouter);
+  app.use('/api/balances', balancesRouter);
   app.use('/api/activity', activityRouter);
 
   app.use(notFoundHandler);
