@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+diagrams
+backend/src/generated
+playwright-report
+test-results
+package-lock.json
+prompts.md
+code-guide.md

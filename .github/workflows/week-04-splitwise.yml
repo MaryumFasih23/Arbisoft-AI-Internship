@@ -1,0 +1,69 @@
+name: Week 4 Splitwise
+
+on:
+  push:
+    branches: [main, feature/week-04-splitwise]
+    paths:
+      - 'week-04-splitwise/**'
+      - '.github/workflows/week-04-splitwise.yml'
+  pull_request:
+    paths:
+      - 'week-04-splitwise/**'
+      - '.github/workflows/week-04-splitwise.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: week-04-splitwise
+
+jobs:
+  checks:
+    name: Lint, types and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: week-04-splitwise/.nvmrc
+          cache: npm
+          cache-dependency-path: week-04-splitwise/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run build
+
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: week-04-splitwise/.nvmrc
+          cache: npm
+          cache-dependency-path: week-04-splitwise/package-lock.json
+      - run: npm ci
+      - run: npm run test:coverage -w backend
+
+  frontend:
+    name: Frontend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: week-04-splitwise/.nvmrc
+          cache: npm
+          cache-dependency-path: week-04-splitwise/package-lock.json
+      - run: npm ci
+      - run: npm run test:coverage -w frontend
