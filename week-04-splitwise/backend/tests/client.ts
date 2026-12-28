@@ -43,9 +43,15 @@ export function cookieFrom(response: request.Response) {
 
 type Method = 'get' | 'post' | 'patch' | 'delete';
 
+export type Client = Awaited<ReturnType<typeof actAs>>;
+
 // Sends requests as the given user.
 export async function actAs(app: ReturnType<typeof createApp>, userId: string) {
   const { accessToken } = await createSession(userId);
-  return (method: Method, path: string, body?: object) =>
-    request(app)[method](`/api${path}`).set('Authorization', `Bearer ${accessToken}`).send(body);
+  return (method: Method, path: string, body?: object, headers: Record<string, string> = {}) =>
+    request(app)
+      [method](`/api${path}`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .set(headers)
+      .send(body);
 }
