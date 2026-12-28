@@ -16,7 +16,9 @@ async function submitExpense(page: Page) {
   await expect(page.getByRole('heading', { name: 'Expenses', exact: true })).toBeVisible();
 }
 
-test('two members share expenses with every way of splitting', async ({ browser }) => {
+test('two members share expenses, repay them in two steps and see the history', async ({
+  browser,
+}) => {
   const sara = newAccount('Sara');
   const owner = await openAs(browser, newAccount('Amna'));
   const member = await openAs(browser, sara);
@@ -76,4 +78,32 @@ test('two members share expenses with every way of splitting', async ({ browser 
   await owner.getByRole('button', { name: 'Void this expense' }).click();
   await owner.getByRole('dialog').getByRole('button', { name: 'Void' }).click();
   await expect(owner.getByText('Voided on')).toBeVisible();
+
+  // Without the voided expense, Sara owes half of the dinner and 40.00 for the fuel.
+  await member.goto(`${groupUrl}/balances`);
+  await expect(member.getByText(/You owe PKR.90\.0[01]/)).toBeVisible();
+  await member.getByRole('link', { name: 'Record: Sara pays Amna' }).click();
+  await member.getByLabel('Amount (PKR)').fill('90.02');
+  await member.getByRole('button', { name: 'Record repayment' }).click();
+  await expect(member.getByText(/Enter at most PKR.90\.0[01]/)).toBeVisible();
+  await member.getByLabel('Amount (PKR)').fill('40');
+  await member.getByRole('button', { name: 'Record repayment' }).click();
+  await expect(member.getByText(/You owe PKR.50\.0[01]/)).toBeVisible();
+
+  await member.getByRole('link', { name: 'Record: Sara pays Amna' }).click();
+  await expect(member.getByLabel('Amount (PKR)')).toHaveValue(/50\.0[01]/);
+  await member.getByRole('button', { name: 'Record repayment' }).click();
+  await expect(member.getByText('You are settled up')).toBeVisible();
+  await expect(member.getByText('Everyone is settled up.')).toBeVisible();
+  await expect(member.getByRole('list', { name: 'repayments' }).getByRole('listitem')).toHaveCount(
+    2,
+  );
+
+  await owner.goto('/');
+  await expect(owner.getByRole('list', { name: 'your balances' })).toContainText('settled up');
+  await owner.goto(`${groupUrl}/activity`);
+  await expect(row(owner, 'activity', 'recorded a repayment from Sara to Amna')).toHaveCount(2);
+  await expect(row(owner, 'activity', 'voided “Tickets”')).toBeVisible();
+  await owner.goto(groupUrl);
+  await expect(row(owner, 'expenses', 'Tickets')).toContainText('Voided');
 });

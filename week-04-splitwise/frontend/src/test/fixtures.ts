@@ -29,5 +29,6 @@ export const groupApi: Api = {
   'GET /groups/g1/activity': page(),
   'GET /groups/g1/invites': page(),
   'GET /groups/g1/expenses': page(),
+  'GET /groups/g1/settlements': page(),
   'GET /groups/g1/balances': { body: { members: [], repayments: [] } },
 };

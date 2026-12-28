@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { Navigate, useNavigate, useOutletContext } from 'react-router';
 import { ErrorState } from '../../components/ErrorState';
 import { PageHeader } from '../../components/PageHeader';
 import { PageLoader } from '../../components/PageLoader';
+import { useIdempotencyKey } from '../../lib/use-idempotency-key';
 import { useAllMembers, useChangeGroup, type Group } from '../groups/groups-api';
 import { ExpenseForm } from './ExpenseForm';
 
@@ -11,8 +11,7 @@ export function AddExpensePage() {
   const navigate = useNavigate();
   const members = useAllMembers(group.id);
   const change = useChangeGroup(group.id);
-  // Sent with every attempt, so submitting again after a lost response does not add a duplicate.
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const headers = useIdempotencyKey();
   const groupPath = `/groups/${group.id}`;
 
   if (group.archivedAt) return <Navigate to={groupPath} replace />;
@@ -33,7 +32,7 @@ export function AddExpensePage() {
             path: `${groupPath}/expenses`,
             method: 'POST',
             body,
-            headers: { 'Idempotency-Key': idempotencyKey },
+            headers,
           });
           await navigate(groupPath, { replace: true });
         }}

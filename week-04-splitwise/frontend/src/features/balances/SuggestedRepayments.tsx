@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { buttonClass } from '../../components/button-class';
 import { Section } from '../../components/Section';
 import { formatMoney } from '../../lib/money';
 import type { Group } from '../groups/groups-api';
@@ -36,6 +38,16 @@ export function SuggestedRepayments({
                 {names.get(fromId)} pays {names.get(toId)}{' '}
                 <strong className="font-semibold">{formatMoney(amountMinor, group)}</strong>
               </span>
+              {!group.archivedAt && (
+                <Link
+                  to={`../settle?from=${fromId}&to=${toId}`}
+                  relative="path"
+                  aria-label={`Record: ${names.get(fromId)} pays ${names.get(toId)}`}
+                  className={buttonClass('secondary')}
+                >
+                  Record
+                </Link>
+              )}
             </li>
           ))}
         </ul>

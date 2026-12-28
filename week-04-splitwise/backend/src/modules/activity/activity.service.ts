@@ -20,7 +20,7 @@ type Action =
 interface Activity {
   groupId: string;
   actorId: string;
-  entityType: 'group' | 'member' | 'invitation' | 'expense';
+  entityType: 'group' | 'member' | 'invitation' | 'expense' | 'settlement';
   entityId: string;
   action: Action;
   beforeData?: Prisma.InputJsonObject;

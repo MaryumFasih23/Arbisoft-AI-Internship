@@ -5,6 +5,7 @@ import { Section } from '../../components/Section';
 import { formatMoney } from '../../lib/money';
 import type { Group } from '../groups/groups-api';
 import { useGroupBalances, type MemberBalance } from './balances-api';
+import { SettlementHistory } from '../settlements/SettlementHistory';
 import { NetAmount } from './NetAmount';
 import { SuggestedRepayments } from './SuggestedRepayments';
 
@@ -64,6 +65,7 @@ export function BalancesPage() {
         </Section>
         <SuggestedRepayments balances={balances} group={group} />
       </div>
+      <SettlementHistory group={group} />
     </div>
   );
 }
