@@ -1,39 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { failure, loggedIn, renderApp, type Api } from '../../test/render-app';
+import { group, groupApi, page, sara, you } from '../../test/fixtures';
+import { failure, renderApp } from '../../test/render-app';
 
 const user = userEvent.setup();
 
-const group = {
-  id: 'g1',
-  name: 'Flat',
-  currency: 'PKR',
-  archivedAt: null,
-  createdAt: '2026-01-05T10:00:00.000Z',
-  isOwner: true,
-  memberCount: 2,
-};
 const joinedAt = '2026-01-05T10:00:00.000Z';
-const you = { id: 'm1', displayName: 'Amna', isOwner: true, isYou: true, joinedAt };
-const sara = { id: 'm2', displayName: 'Sara', isOwner: false, isYou: false, joinedAt };
-const page = (...items: object[]) => ({ body: { items, nextCursor: null } });
-
-const home: Api = {
-  ...loggedIn,
-  'GET /groups?archived=false': page(group),
-  'GET /activity?limit=10': page(),
-};
-const groupApi: Api = {
-  ...home,
-  'GET /groups/g1': { body: group },
-  'GET /groups/g1/members': page(you, sara),
-  'GET /groups/g1/activity': page(),
-  'GET /groups/g1/invites': page(),
-};
 
 describe('group list', () => {
   it('shows a loading state and then the groups', async () => {
-    renderApp('/', home);
+    renderApp('/', groupApi);
 
     expect(await screen.findByRole('status', { name: 'Loading groups' })).toBeInTheDocument();
     const list = await screen.findByRole('list', { name: 'groups' });
@@ -42,7 +18,7 @@ describe('group list', () => {
   });
 
   it('explains what to do without groups', async () => {
-    renderApp('/', { ...home, 'GET /groups?archived=false': page() });
+    renderApp('/', { ...groupApi, 'GET /groups?archived=false': page() });
 
     expect(await screen.findByText(/You are not in a group yet/)).toBeInTheDocument();
   });
@@ -50,7 +26,7 @@ describe('group list', () => {
   it('shows an error and tries again', async () => {
     let fails = true;
     renderApp('/', {
-      ...home,
+      ...groupApi,
       'GET /groups?archived=false': () =>
         fails ? failure(400, 'BAD_REQUEST', 'The list could not be loaded.') : page(group),
     });
@@ -63,7 +39,7 @@ describe('group list', () => {
 
   it('loads more groups on request', async () => {
     renderApp('/', {
-      ...home,
+      ...groupApi,
       'GET /groups?archived=false': { body: { items: [group], nextCursor: 'g1' } },
       'GET /groups?archived=false&cursor=g1': page({ ...group, id: 'g0', name: 'Trip' }),
     });
@@ -99,7 +75,7 @@ describe('creating a group', () => {
 describe('group pages', () => {
   it('explains a missing group', async () => {
     renderApp('/groups/g1', {
-      ...home,
+      ...groupApi,
       'GET /groups/g1': failure(404, 'NOT_FOUND', 'This group was not found.'),
     });
 
