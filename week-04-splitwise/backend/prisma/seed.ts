@@ -1,6 +1,6 @@
-import { hash } from 'argon2';
 import { env } from '../src/config/env';
 import { prisma } from '../src/lib/prisma';
+import { hashPassword } from '../src/modules/auth/password';
 
 const DEMO_PASSWORD = 'demo-password-123';
 
@@ -18,7 +18,7 @@ async function seed() {
     return;
   }
 
-  const passwordHash = await hash(DEMO_PASSWORD);
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
   const [owner, ...others] = await prisma.user.createManyAndReturn({
     data: people.map((person) => ({ ...person, passwordHash, verifiedAt: new Date() })),
   });

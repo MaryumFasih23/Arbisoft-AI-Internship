@@ -12,6 +12,7 @@ export default tseslint.config(
       '**/coverage/**',
       'backend/src/generated/**',
       'diagrams/**',
+      '.tmp/**',
       'playwright-report/**',
       'test-results/**',
     ],
@@ -32,7 +33,10 @@ export default tseslint.config(
       ],
     },
   },
-  { files: ['backend/**', '**/*.config.*'], languageOptions: { globals: globals.node } },
+  {
+    files: ['backend/**', '**/*.config.*', '**/*.cjs'],
+    languageOptions: { globals: globals.node },
+  },
   {
     files: ['frontend/src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
