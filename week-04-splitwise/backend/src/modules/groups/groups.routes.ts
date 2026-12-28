@@ -3,6 +3,7 @@ import { authenticate } from '../../middleware/authenticate';
 import * as balances from '../balances/balances.controller';
 import * as expenses from '../expenses/expenses.controller';
 import * as invitations from '../invitations/invitations.controller';
+import * as settlements from '../settlements/settlements.controller';
 import * as controller from './groups.controller';
 
 export function createGroupsRouter(inviteLimiter: RequestHandler) {
@@ -17,6 +18,7 @@ export function createGroupsRouter(inviteLimiter: RequestHandler) {
   router.delete('/:groupId/members/:memberId', controller.removeMember);
   router.route('/:groupId/expenses').get(expenses.list).post(expenses.create);
   router.get('/:groupId/balances', balances.getForGroup);
+  router.route('/:groupId/settlements').get(settlements.list).post(settlements.create);
   router.get('/:groupId/activity', controller.listActivity);
   router.get('/:groupId/invites', invitations.list);
   router.post('/:groupId/invites', inviteLimiter, invitations.send);

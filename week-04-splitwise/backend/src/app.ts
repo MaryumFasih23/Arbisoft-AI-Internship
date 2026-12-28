@@ -13,6 +13,7 @@ import { expensesRouter } from './modules/expenses/expenses.routes';
 import { createGroupsRouter } from './modules/groups/groups.routes';
 import { healthRouter } from './modules/health/health.routes';
 import { createInvitationsRouter } from './modules/invitations/invitations.routes';
+import { settlementsRouter } from './modules/settlements/settlements.routes';
 import { usersRouter } from './modules/users/users.routes';
 
 export function createApp() {
@@ -35,6 +36,7 @@ export function createApp() {
   app.use('/api/groups', createGroupsRouter(limitInvites));
   app.use('/api/invites', createInvitationsRouter(limitInvites));
   app.use('/api/expenses', expensesRouter);
+  app.use('/api/settlements', settlementsRouter);
   app.use('/api/balances', balancesRouter);
   app.use('/api/activity', activityRouter);
 
