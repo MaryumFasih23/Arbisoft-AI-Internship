@@ -1,4 +1,5 @@
 import type { Prisma } from '../../generated/prisma/client';
+import { minorDigits } from '../../lib/currency';
 import { newestFirst, toPage, type Page } from '../../lib/pagination';
 import { prisma } from '../../lib/prisma';
 
@@ -38,7 +39,7 @@ async function findActivity(where: Prisma.ActivityLogWhereInput, page: Page) {
     where: { ...where, ...cursorFilter },
     include: {
       actor: { select: { displayName: true } },
-      group: { select: { name: true } },
+      group: { select: { name: true, currency: true } },
     },
     ...query,
   });
@@ -46,8 +47,11 @@ async function findActivity(where: Prisma.ActivityLogWhereInput, page: Page) {
     id: row.id,
     groupId: row.groupId,
     groupName: group.name,
+    currency: group.currency,
+    minorDigits: minorDigits(group.currency),
     actorName: actor.displayName,
     entityType: row.entityType,
+    entityId: row.entityId,
     action: row.action,
     beforeData: row.beforeData,
     afterData: row.afterData,

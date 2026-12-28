@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Group, Prisma } from '../../generated/prisma/client';
 import { conflict, forbidden, notFound, AppError } from '../../lib/errors';
 import { requireSameRequest, type Attempt } from '../../lib/idempotency';
@@ -55,12 +56,14 @@ const toSnapshot = (expense: ExpenseDetails) => ({
   category: expense.category,
   expenseDate: toDay(expense.expenseDate),
   note: expense.note,
+  payerId: expense.payerId,
   payer: expense.payer.user.displayName,
   splitType: expense.splitType,
-  shares: expense.splits.map(({ member, amountMinor }) => ({
+  shares: expense.splits.map(({ member, amountMinor, percentageBasisPoints }) => ({
     memberId: member.id,
     name: member.user.displayName,
     amountMinor: amountMinor.toString(),
+    basisPoints: percentageBasisPoints,
   })),
 });
 
@@ -252,15 +255,19 @@ export function updateExpense(
       },
       include: details,
     });
-    await recordActivity(tx, {
-      groupId,
-      actorId: userId,
-      entityType: 'expense',
-      entityId: expenseId,
-      action: 'updated',
-      beforeData: toSnapshot(before),
-      afterData: toSnapshot(after),
-    });
+    const beforeData = toSnapshot(before);
+    const afterData = toSnapshot(after);
+    if (!isDeepStrictEqual(beforeData, afterData)) {
+      await recordActivity(tx, {
+        groupId,
+        actorId: userId,
+        entityType: 'expense',
+        entityId: expenseId,
+        action: 'updated',
+        beforeData,
+        afterData,
+      });
+    }
     await requireValidBalances(tx, groupId);
     return toExpense(after, group, userId);
   });
