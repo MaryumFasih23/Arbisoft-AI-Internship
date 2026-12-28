@@ -27,6 +27,7 @@ frontend/
   src/features     One folder per feature
   src/lib          API client and query configuration
 e2e/               Playwright tests of the whole application
+test-cases/        Calculation examples that the API and the frontend are both tested with
 ```
 
 The frontend calls the API under `/api` on its own origin. Vite proxies those requests during development, and a reverse proxy does the same in production.
@@ -65,6 +66,22 @@ Emails are sent over the SMTP server in `SMTP_URL`. During development a small m
 
 Leaving, removing a member and archiving require a zero balance. Balances are not calculated yet, so `modules/balances` refuses these actions as soon as a member or group has expenses or settlements that are not voided.
 
+## Expenses
+
+| Action                | Creator | Owner | Other members |
+| --------------------- | ------- | ----- | ------------- |
+| View and add expenses | Yes     | Yes   | Yes           |
+| Edit or void          | Yes     | Yes   | No            |
+
+- Amounts are whole minor units everywhere. The API sends them as strings, because JSON numbers lose precision when they are large.
+- Equal and percentage splits round down first. The remaining units go to the largest fractions, then by member ID, so the same input always gives the same shares and they add up exactly.
+- The form previews the shares with the same calculation. The API calculates them again and never trusts the preview.
+- Creating an expense needs a UUID in the `Idempotency-Key` header. Repeating a request returns the saved expense with status 200, and reusing its key for other details returns 409.
+- Edits and voids send the `version` they are based on. If the expense has changed since, the API returns 409 instead of overwriting it.
+- An expense, its shares and its history entry are saved in one transaction.
+
+`backend/src/lib/currency.ts` lists the currencies whose smallest unit is not 1/100. The API returns it as `minorDigits`, so every browser formats amounts in the same way.
+
 ## Database
 
 The ten tables follow the ERD in the scope document. The main rules are enforced by PostgreSQL as well as the API:
@@ -76,9 +93,9 @@ The ten tables follow the ERD in the scope document. The main rules are enforced
 - An idempotency key can be used once per user and group.
 - Financial records are voided instead of deleted, and foreign keys block deleting anything they refer to.
 
-`auth_sessions` has two columns that are not in the ERD, `previous_token_hash` and `rotated_at`. They let the API detect a refresh token that is used again after it was replaced.
+`auth_sessions` has two columns that are not in the ERD, `previous_token_hash` and `rotated_at`. They let the API detect a refresh token that is used again after it was replaced. `expenses` and `settlements` have `request_hash`, which tells a repeated request from a different one with the same key.
 
-The database cannot check that the member of an expense split belongs to the group of the expense, or that splits add up to the total. The expense service has to check both.
+The database cannot check that the member of an expense split belongs to the group of the expense, or that splits add up to the total. The expense service checks both.
 
 Tests run against the separate database in `TEST_DATABASE_URL`. They refuse to start unless its name contains `test`.
 
