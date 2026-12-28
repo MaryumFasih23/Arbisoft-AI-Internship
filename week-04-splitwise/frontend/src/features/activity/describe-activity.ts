@@ -2,6 +2,8 @@ interface ActivityData {
   name?: string;
   displayName?: string;
   description?: string;
+  from?: string;
+  to?: string;
 }
 
 export interface Activity {
@@ -46,6 +48,10 @@ export function describeActivity({ entityType, action, beforeData, afterData }: 
       return `changed “${afterData?.description}”`;
     case 'expense.voided':
       return `voided “${beforeData?.description}”`;
+    case 'settlement.created':
+      return `recorded a repayment from ${afterData?.from} to ${afterData?.to}`;
+    case 'settlement.voided':
+      return `voided the repayment from ${beforeData?.from} to ${beforeData?.to}`;
     default:
       return 'made a change';
   }
