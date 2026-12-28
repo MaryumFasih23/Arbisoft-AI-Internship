@@ -17,7 +17,7 @@ describe('routes', () => {
   });
 
   it('restores the session and keeps logged-in users out of the login page', async () => {
-    const { router } = renderApp('/login', { ...loggedIn, 'GET /groups': { body: { items: [] } } });
+    const { router } = renderApp('/login', loggedIn);
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading');
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument();

@@ -31,7 +31,7 @@ export function AuthLayout({ title, description, children }: Props) {
       <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-5 py-8 sm:justify-center sm:py-12">
         <Logo />
         <div className="grid gap-2">
-          <h1 className="text-2xl font-semibold">{title}</h1>
+          <h1 className="text-2xl font-semibold wrap-anywhere">{title}</h1>
           {description && <p className="text-muted">{description}</p>}
         </div>
         {children}

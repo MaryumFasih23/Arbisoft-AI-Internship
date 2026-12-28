@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import { Logo } from '../components/Logo';
 import { useUser } from '../features/auth/auth-context';
 
@@ -7,7 +7,7 @@ const links = [
   { to: '/profile', label: 'Profile' },
 ];
 
-const linkClass = ({ isActive }: { isActive: boolean }) =>
+const linkClass = (isActive: boolean) =>
   `flex min-h-11 flex-1 items-center justify-center rounded-lg px-4 font-medium md:flex-none lg:justify-start ${
     isActive ? 'bg-brand-soft text-brand-dark' : 'text-muted hover:text-ink'
   }`;
@@ -15,6 +15,9 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 // The navigation sits at the bottom on phones, on top on tablets and at the side on desktops.
 export function AppLayout() {
   const user = useUser();
+
+  // Group pages belong to the first link, although their address does not start with "/".
+  const inGroups = useLocation().pathname.startsWith('/groups/');
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
@@ -25,7 +28,12 @@ export function AppLayout() {
           className="border-line fixed inset-x-0 bottom-0 z-10 flex gap-1 border-t bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:border-0 md:p-0 lg:flex-col"
         >
           {links.map(({ to, label }) => (
-            <NavLink key={to} to={to} end className={linkClass}>
+            <NavLink
+              key={to}
+              to={to}
+              end
+              className={({ isActive }) => linkClass(isActive || (to === '/' && inGroups))}
+            >
               {label}
             </NavLink>
           ))}
