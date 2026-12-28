@@ -2,6 +2,7 @@ import request from 'supertest';
 import { createApp } from '../src/app';
 import { finishBackgroundTasks } from '../src/lib/background';
 import { mailer, type Email } from '../src/lib/mailer';
+import { createSession } from '../src/modules/auth/session.service';
 
 export const PASSWORD = 'correct horse battery';
 
@@ -38,4 +39,13 @@ export function createClient(app = createApp()) {
 export function cookieFrom(response: request.Response) {
   const cookies = response.get('Set-Cookie') ?? [];
   return cookies.find((cookie) => cookie.startsWith('refresh_token='))?.split(';')[0] ?? '';
+}
+
+type Method = 'get' | 'post' | 'patch' | 'delete';
+
+// Sends requests as the given user.
+export async function actAs(app: ReturnType<typeof createApp>, userId: string) {
+  const { accessToken } = await createSession(userId);
+  return (method: Method, path: string, body?: object) =>
+    request(app)[method](`/api${path}`).set('Authorization', `Bearer ${accessToken}`).send(body);
 }
