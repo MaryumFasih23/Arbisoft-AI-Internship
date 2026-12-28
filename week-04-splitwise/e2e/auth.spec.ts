@@ -15,6 +15,8 @@ test('registers, confirms the email, stays logged in and recovers the password',
 
   await page.getByRole('button', { name: 'Log out' }).click();
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  // The login page has an email field too, so wait until it is gone.
+  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
   await page.getByLabel('Email').fill(account.email);
   await page.getByRole('button', { name: 'Send link' }).click();
   await expect(page.getByRole('status')).toBeVisible();
