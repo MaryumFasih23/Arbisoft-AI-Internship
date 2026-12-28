@@ -8,6 +8,7 @@ import { ProtectedRoute } from '../features/auth/ProtectedRoute';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { VerifyEmailPage } from '../features/auth/VerifyEmailPage';
+import { BalancesPage } from '../features/balances/BalancesPage';
 import { AddExpensePage } from '../features/expenses/AddExpensePage';
 import { EditExpensePage } from '../features/expenses/EditExpensePage';
 import { ExpensePage } from '../features/expenses/ExpensePage';
@@ -59,6 +60,7 @@ export const routes: RouteObject[] = [
                     element: <GroupHome />,
                     children: [
                       { index: true, element: <ExpensesPage /> },
+                      { path: 'balances', element: <BalancesPage /> },
                       { path: 'activity', element: <ActivityPage /> },
                     ],
                   },

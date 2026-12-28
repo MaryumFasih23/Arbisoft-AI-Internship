@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { api, type RequestOptions } from '../../lib/api';
 import { loadAll, usePages } from '../../lib/use-pages';
@@ -34,6 +40,13 @@ export interface PendingInvitation {
 export const groupKey = (groupId: string) => ['groups', groupId];
 const listKey = ['groups', 'list'];
 const recentActivityKey = ['activity'];
+export const balancesKey = ['balances'];
+
+// Everything on the dashboard.
+const dashboardKeys = [listKey, recentActivityKey, balancesKey];
+
+const reload = (queryClient: QueryClient, queryKeys: QueryKey[]) =>
+  Promise.all(queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 
 export const useGroups = (archived: boolean) =>
   usePages<Group>([...listKey, { archived }], `/groups?archived=${archived}`);
@@ -68,8 +81,7 @@ export function useCreateGroup() {
       api<Group>('/groups', { method: 'POST', body }),
     onSuccess: (group) => {
       queryClient.setQueryData(groupKey(group.id), group);
-      void queryClient.invalidateQueries({ queryKey: listKey });
-      void queryClient.invalidateQueries({ queryKey: recentActivityKey });
+      void reload(queryClient, dashboardKeys);
     },
   });
 }
@@ -81,12 +93,7 @@ export function useChangeGroup(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ path, ...options }: Change) => api<unknown>(path, options),
-    onSuccess: () =>
-      Promise.all(
-        [groupKey(groupId), listKey, recentActivityKey].map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
-        ),
-      ),
+    onSuccess: () => reload(queryClient, [groupKey(groupId), ...dashboardKeys]),
   });
 }
 
@@ -100,8 +107,7 @@ export function useLeaveGroup(groupId: string) {
     onSuccess: async () => {
       await navigate('/', { replace: true });
       queryClient.removeQueries({ queryKey: groupKey(groupId) });
-      void queryClient.invalidateQueries({ queryKey: listKey });
-      void queryClient.invalidateQueries({ queryKey: recentActivityKey });
+      void reload(queryClient, dashboardKeys);
     },
   });
 }
