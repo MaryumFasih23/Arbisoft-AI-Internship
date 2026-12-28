@@ -1,14 +1,5 @@
-import { expect, test, type Browser } from '@playwright/test';
-import { linkFromEmail, logIn, newAccount, register, type Account } from './helpers';
-
-async function openAs(browser: Browser, account: Account) {
-  const page = await (await browser.newContext()).newPage();
-  await register(page, account);
-  await page.goto('/login');
-  await logIn(page, account.email);
-  await expect(page.getByRole('heading', { name: 'Groups', exact: true })).toBeVisible();
-  return page;
-}
+import { expect, test } from '@playwright/test';
+import { linkFromEmail, newAccount, openAs } from './helpers';
 
 test('a group owner invites a second user, who joins with limited permissions', async ({
   browser,
@@ -37,6 +28,7 @@ test('a group owner invites a second user, who joins with limited permissions', 
   await member.getByRole('button', { name: 'Join group' }).click();
   await expect(member.getByRole('heading', { name: 'Apartment 12' })).toBeVisible();
   await expect(member.getByRole('list', { name: 'members' })).toContainText('Sara (you)');
+  await member.getByRole('link', { name: 'Activity' }).click();
   await expect(member.getByRole('list', { name: 'activity' })).toContainText('joined the group');
 
   await member.getByRole('link', { name: 'Settings' }).click();
