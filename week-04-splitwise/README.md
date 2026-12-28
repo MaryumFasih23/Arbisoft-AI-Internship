@@ -93,6 +93,15 @@ Leaving and removing a member require that member's balance to be zero. Archivin
 
 Reading a balance takes longer as a group collects records. With 2,000 expenses and 20,000 shares it took about 50 ms on a laptop. Storing running totals would be the next step for much larger groups.
 
+## Settlements
+
+A settlement records a repayment that was already made outside the application. No money is moved.
+
+- Any member can record one, from a person who owes money to a person who is owed money. The amount can be anything up to the smaller of the two balances.
+- The creator and the group owner can void a settlement. It stays in the history, and the debt becomes open again.
+- The group row is locked while a repayment is checked and saved, so parallel requests cannot repay more than is owed. Expense changes use the same lock.
+- `Idempotency-Key` works in the same way as for expenses.
+
 ## Database
 
 The ten tables follow the ERD in the scope document. The main rules are enforced by PostgreSQL as well as the API:
