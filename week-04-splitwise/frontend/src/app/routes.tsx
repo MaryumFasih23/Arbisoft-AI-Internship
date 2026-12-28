@@ -1,4 +1,5 @@
 import { Outlet, type RouteObject } from 'react-router';
+import { ActivityPage } from '../features/activity/ActivityPage';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { GuestRoute } from '../features/auth/GuestRoute';
@@ -7,9 +8,13 @@ import { ProtectedRoute } from '../features/auth/ProtectedRoute';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { VerifyEmailPage } from '../features/auth/VerifyEmailPage';
+import { AddExpensePage } from '../features/expenses/AddExpensePage';
+import { EditExpensePage } from '../features/expenses/EditExpensePage';
+import { ExpensePage } from '../features/expenses/ExpensePage';
+import { ExpensesPage } from '../features/expenses/ExpensesPage';
 import { CreateGroupPage } from '../features/groups/CreateGroupPage';
+import { GroupHome } from '../features/groups/GroupHome';
 import { GroupLayout } from '../features/groups/GroupLayout';
-import { GroupPage } from '../features/groups/GroupPage';
 import { GroupSettingsPage } from '../features/groups/GroupSettingsPage';
 import { GroupsPage } from '../features/groups/GroupsPage';
 import { InvitationPage } from '../features/invitations/InvitationPage';
@@ -50,7 +55,16 @@ export const routes: RouteObject[] = [
                 path: 'groups/:groupId',
                 element: <GroupLayout />,
                 children: [
-                  { index: true, element: <GroupPage /> },
+                  {
+                    element: <GroupHome />,
+                    children: [
+                      { index: true, element: <ExpensesPage /> },
+                      { path: 'activity', element: <ActivityPage /> },
+                    ],
+                  },
+                  { path: 'expenses/new', element: <AddExpensePage /> },
+                  { path: 'expenses/:expenseId', element: <ExpensePage /> },
+                  { path: 'expenses/:expenseId/edit', element: <EditExpensePage /> },
                   { path: 'settings', element: <GroupSettingsPage /> },
                 ],
               },

@@ -1,6 +1,6 @@
-import { Link, useOutletContext } from 'react-router';
+import { useOutletContext } from 'react-router';
+import { BackLink } from '../../components/BackLink';
 import { ConfirmButton } from '../../components/ConfirmButton';
-import { linkClass } from '../../components/link-class';
 import { PagedList } from '../../components/PagedList';
 import { PageHeader } from '../../components/PageHeader';
 import { Section } from '../../components/Section';
@@ -105,9 +105,7 @@ export function GroupSettingsPage() {
   return (
     <div className="grid max-w-2xl gap-10">
       <div className="grid gap-3">
-        <Link to={`/groups/${group.id}`} className={`${linkClass} justify-self-start`}>
-          Back to the group
-        </Link>
+        <BackLink to={`/groups/${group.id}`}>Back to the group</BackLink>
         <PageHeader title={`${group.name} settings`} />
       </div>
       {group.archivedAt && (

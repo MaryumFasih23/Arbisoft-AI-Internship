@@ -2,9 +2,8 @@ import { Link, useNavigate } from 'react-router';
 import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
 import { buttonClass } from '../../components/button-class';
-import { Field } from '../../components/Field';
-import { fieldClass, fieldProps } from '../../components/field-props';
 import { PageHeader } from '../../components/PageHeader';
+import { SelectField } from '../../components/SelectField';
 import { TextField } from '../../components/TextField';
 import { useForm } from '../../lib/use-form';
 import { currencies } from './currencies';
@@ -17,7 +16,6 @@ export function CreateGroupPage() {
   const navigate = useNavigate();
   const createGroup = useCreateGroup();
   const form = useForm(createGroupSchema, { name: '', currency: 'PKR' });
-  const { error, ...currency } = form.field('currency');
 
   return (
     <div className="grid max-w-xl gap-8">
@@ -32,19 +30,13 @@ export function CreateGroupPage() {
       >
         {form.formError && <Alert>{form.formError}</Alert>}
         <TextField label="Group name" autoComplete="off" {...form.field('name')} />
-        <Field id="currency" label="Currency" error={error} hint={CURRENCY_HINT}>
-          <select
-            {...currency}
-            {...fieldProps('currency', error, CURRENCY_HINT)}
-            className={fieldClass(error)}
-          >
-            {currencies.map(({ code, label }) => (
-              <option key={code} value={code}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <SelectField label="Currency" hint={CURRENCY_HINT} {...form.field('currency')}>
+          {currencies.map(({ code, label }) => (
+            <option key={code} value={code}>
+              {label}
+            </option>
+          ))}
+        </SelectField>
         <div className="flex flex-wrap gap-3">
           <Button type="submit" loading={form.submitting}>
             Create group

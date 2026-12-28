@@ -1,0 +1,57 @@
+[
+  {
+    "name": "an even split",
+    "total": "3000",
+    "weights": [1, 1, 1],
+    "parts": ["1000", "1000", "1000"]
+  },
+  {
+    "name": "one unit left over",
+    "total": "1000",
+    "weights": [1, 1, 1],
+    "parts": ["334", "333", "333"]
+  },
+  {
+    "name": "two units left over",
+    "total": "1001",
+    "weights": [1, 1, 1],
+    "parts": ["334", "334", "333"]
+  },
+  {
+    "name": "fewer units than people",
+    "total": "1",
+    "weights": [1, 1, 1],
+    "parts": ["1", "0", "0"]
+  },
+  { "name": "one person", "total": "999", "weights": [1], "parts": ["999"] },
+  {
+    "name": "exact percentages",
+    "total": "1000",
+    "weights": [5000, 3000, 2000],
+    "parts": ["500", "300", "200"]
+  },
+  {
+    "name": "the largest fraction first",
+    "total": "100",
+    "weights": [3333, 3333, 3334],
+    "parts": ["33", "33", "34"]
+  },
+  {
+    "name": "equal fractions by position",
+    "total": "5",
+    "weights": [5000, 5000],
+    "parts": ["3", "2"]
+  },
+  {
+    "name": "nothing for zero percent",
+    "total": "101",
+    "weights": [0, 5000, 5000],
+    "parts": ["0", "51", "50"]
+  },
+  {
+    "name": "more than a JavaScript number can hold exactly",
+    "total": "9007199254740993",
+    "weights": [1, 1],
+    "parts": ["4503599627370497", "4503599627370496"]
+  }
+]

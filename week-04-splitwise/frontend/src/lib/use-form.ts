@@ -25,7 +25,7 @@ export function useForm<Values extends Record<string, string>, Output>(
     name,
     value: values[name],
     error: errors[name],
-    onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
       const { value } = event.target;
       setValues((current) => ({ ...current, [name]: value }));
       setErrors((current) => ({ ...current, [name]: undefined }));
@@ -63,5 +63,5 @@ export function useForm<Values extends Record<string, string>, Output>(
 
   const reset = () => setValues(initialValues);
 
-  return { field, handleSubmit, submitting, formError, reset };
+  return { values, field, handleSubmit, submitting, formError, reset };
 }

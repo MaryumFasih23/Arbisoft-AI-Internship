@@ -1,3 +1,9 @@
+interface ActivityData {
+  name?: string;
+  displayName?: string;
+  description?: string;
+}
+
 export interface Activity {
   id: string;
   groupId: string;
@@ -5,8 +11,8 @@ export interface Activity {
   actorName: string;
   entityType: string;
   action: string;
-  beforeData: { name?: string; displayName?: string } | null;
-  afterData: { name?: string; displayName?: string } | null;
+  beforeData: ActivityData | null;
+  afterData: ActivityData | null;
   createdAt: string;
 }
 
@@ -34,6 +40,12 @@ export function describeActivity({ entityType, action, beforeData, afterData }: 
       return 'withdrew an invitation';
     case 'invitation.declined':
       return 'declined an invitation';
+    case 'expense.created':
+      return `added “${afterData?.description}”`;
+    case 'expense.updated':
+      return `changed “${afterData?.description}”`;
+    case 'expense.voided':
+      return `voided “${beforeData?.description}”`;
     default:
       return 'made a change';
   }

@@ -13,12 +13,14 @@ type Action =
   | 'sent'
   | 'resent'
   | 'revoked'
-  | 'declined';
+  | 'declined'
+  | 'updated'
+  | 'voided';
 
 interface Activity {
   groupId: string;
   actorId: string;
-  entityType: 'group' | 'member' | 'invitation';
+  entityType: 'group' | 'member' | 'invitation' | 'expense';
   entityId: string;
   action: Action;
   beforeData?: Prisma.InputJsonObject;

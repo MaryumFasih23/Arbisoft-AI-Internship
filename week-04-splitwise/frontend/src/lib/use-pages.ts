@@ -20,4 +20,17 @@ export function usePages<Item>(queryKey: QueryKey, path: string) {
   });
 }
 
+// For choices that need the complete list, such as the members in an expense form.
+export async function loadAll<Item>(path: string, signal: AbortSignal) {
+  const items: Item[] = [];
+  let cursor: string | null = '';
+  while (cursor !== null) {
+    const query: string = cursor && `&cursor=${cursor}`;
+    const page: Page<Item> = await api(`${path}?limit=50${query}`, { signal });
+    items.push(...page.items);
+    cursor = page.nextCursor;
+  }
+  return items;
+}
+
 export type PagesQuery<Item> = ReturnType<typeof usePages<Item>>;

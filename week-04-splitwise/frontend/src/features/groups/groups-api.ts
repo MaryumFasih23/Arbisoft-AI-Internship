@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { api, type RequestOptions } from '../../lib/api';
-import { usePages } from '../../lib/use-pages';
+import { loadAll, usePages } from '../../lib/use-pages';
 import type { Activity } from '../activity/describe-activity';
 
 export interface Group {
   id: string;
   name: string;
   currency: string;
+  minorDigits: number;
   archivedAt: string | null;
   createdAt: string;
   isOwner: boolean;
@@ -30,7 +31,7 @@ export interface PendingInvitation {
   expiresAt: string;
 }
 
-const groupKey = (groupId: string) => ['groups', groupId];
+export const groupKey = (groupId: string) => ['groups', groupId];
 const listKey = ['groups', 'list'];
 const recentActivityKey = ['activity'];
 
@@ -45,6 +46,12 @@ export const useGroup = (groupId: string) =>
 
 export const useMembers = (groupId: string) =>
   usePages<Member>([...groupKey(groupId), 'members'], `/groups/${groupId}/members`);
+
+export const useAllMembers = (groupId: string) =>
+  useQuery({
+    queryKey: [...groupKey(groupId), 'all-members'],
+    queryFn: ({ signal }) => loadAll<Member>(`/groups/${groupId}/members`, signal),
+  });
 
 export const usePendingInvitations = (groupId: string) =>
   usePages<PendingInvitation>([...groupKey(groupId), 'invites'], `/groups/${groupId}/invites`);

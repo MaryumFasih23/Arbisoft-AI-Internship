@@ -165,6 +165,7 @@ model Expense {
   version        Int       @default(1)
   voidedAt       DateTime? @map("voided_at") @db.Timestamptz(3)
   idempotencyKey String    @map("idempotency_key") @db.Uuid
+  requestHash    String    @map("request_hash") @db.Char(64)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   group   Group          @relation(fields: [groupId], references: [id], onDelete: Restrict)
@@ -205,6 +206,7 @@ model Settlement {
   note           String?
   voidedAt       DateTime? @map("voided_at") @db.Timestamptz(3)
   idempotencyKey String    @map("idempotency_key") @db.Uuid
+  requestHash    String    @map("request_hash") @db.Char(64)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   group   Group       @relation(fields: [groupId], references: [id], onDelete: Restrict)

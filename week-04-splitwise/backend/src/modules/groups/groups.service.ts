@@ -1,4 +1,5 @@
 import type { Prisma } from '../../generated/prisma/client';
+import { minorDigits } from '../../lib/currency';
 import { newestFirst, toPage } from '../../lib/pagination';
 import { prisma } from '../../lib/prisma';
 import { recordActivity } from '../activity/activity.service';
@@ -14,6 +15,7 @@ type GroupSummary = Prisma.GroupGetPayload<{ include: typeof summary }>;
 
 const toGroup = ({ _count, ownerId, ...group }: GroupSummary, userId: string) => ({
   ...group,
+  minorDigits: minorDigits(group.currency),
   isOwner: ownerId === userId,
   memberCount: _count.members,
 });
