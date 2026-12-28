@@ -21,6 +21,7 @@ const expenseData = ({ owner, group, ownerMember }: Setup) => ({
   description: 'Dinner',
   splitType: 'EQUAL' as const,
   idempotencyKey: randomUUID(),
+  requestHash: 'x'.repeat(64),
 });
 
 const settlementData = ({ owner, group, ownerMember, otherMember }: Setup) => ({
@@ -31,6 +32,7 @@ const settlementData = ({ owner, group, ownerMember, otherMember }: Setup) => ({
   amountMinor: 500n,
   paidAt: new Date('2026-01-16'),
   idempotencyKey: randomUUID(),
+  requestHash: 'x'.repeat(64),
 });
 
 const invitationData = ({ owner, group }: Setup, email: string) => ({
