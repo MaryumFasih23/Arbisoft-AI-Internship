@@ -1,0 +1,240 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ActionTokenType {
+  VERIFY_EMAIL   @map("verify_email")
+  RESET_PASSWORD @map("reset_password")
+
+  @@map("action_token_type")
+}
+
+enum MemberStatus {
+  ACTIVE @map("active")
+  LEFT   @map("left")
+
+  @@map("member_status")
+}
+
+enum InvitationStatus {
+  PENDING  @map("pending")
+  ACCEPTED @map("accepted")
+  DECLINED @map("declined")
+  REVOKED  @map("revoked")
+
+  @@map("invitation_status")
+}
+
+enum SplitType {
+  EQUAL      @map("equal")
+  EXACT      @map("exact")
+  PERCENTAGE @map("percentage")
+
+  @@map("split_type")
+}
+
+model User {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  email        String    @unique @db.VarChar(254)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  displayName  String    @map("display_name") @db.VarChar(80)
+  verifiedAt   DateTime? @map("verified_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions           AuthSession[]
+  actionTokens       ActionToken[]
+  ownedGroups        Group[]
+  memberships        GroupMember[]
+  sentInvitations    Invitation[]
+  createdExpenses    Expense[]
+  createdSettlements Settlement[]
+  activities         ActivityLog[]
+
+  @@map("users")
+}
+
+model AuthSession {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  refreshTokenHash  String    @unique @map("refresh_token_hash") @db.Char(64)
+  // The replaced token stays known so that reuse can be detected.
+  previousTokenHash String?   @map("previous_token_hash") @db.Char(64)
+  rotatedAt         DateTime? @map("rotated_at") @db.Timestamptz(3)
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
+model ActionToken {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  userId    String          @map("user_id") @db.Uuid
+  type      ActionTokenType
+  tokenHash String          @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime        @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?       @map("used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("action_tokens")
+}
+
+model Group {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  ownerId    String    @map("owner_id") @db.Uuid
+  name       String    @db.VarChar(100)
+  currency   String    @db.Char(3)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner       User          @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  members     GroupMember[]
+  invitations Invitation[]
+  expenses    Expense[]
+  settlements Settlement[]
+  activities  ActivityLog[]
+
+  @@index([ownerId])
+  @@map("groups")
+}
+
+model GroupMember {
+  id       String       @id @default(uuid(7)) @db.Uuid
+  groupId  String       @map("group_id") @db.Uuid
+  userId   String       @map("user_id") @db.Uuid
+  status   MemberStatus @default(ACTIVE)
+  joinedAt DateTime     @default(now()) @map("joined_at") @db.Timestamptz(3)
+  leftAt   DateTime?    @map("left_at") @db.Timestamptz(3)
+
+  group               Group          @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  user                User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  paidExpenses        Expense[]
+  splits              ExpenseSplit[]
+  sentSettlements     Settlement[]   @relation("SettlementFrom")
+  receivedSettlements Settlement[]   @relation("SettlementTo")
+
+  @@unique([groupId, userId])
+  // Target of the composite keys that keep payers and recipients inside the group.
+  @@unique([id, groupId])
+  @@index([userId, status])
+  @@map("group_members")
+}
+
+model Invitation {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  groupId    String           @map("group_id") @db.Uuid
+  invitedBy  String           @map("invited_by") @db.Uuid
+  email      String           @db.VarChar(254)
+  tokenHash  String           @unique @map("token_hash") @db.Char(64)
+  status     InvitationStatus @default(PENDING)
+  expiresAt  DateTime         @map("expires_at") @db.Timestamptz(3)
+  acceptedAt DateTime?        @map("accepted_at") @db.Timestamptz(3)
+
+  group   Group @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  inviter User  @relation(fields: [invitedBy], references: [id], onDelete: Restrict)
+
+  @@index([groupId, status])
+  @@index([invitedBy])
+  @@map("invitations")
+}
+
+model Expense {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  groupId        String    @map("group_id") @db.Uuid
+  payerId        String    @map("payer_id") @db.Uuid
+  createdBy      String    @map("created_by") @db.Uuid
+  amountMinor    BigInt    @map("amount_minor")
+  category       String    @db.VarChar(50)
+  expenseDate    DateTime  @map("expense_date") @db.Date
+  description    String    @db.VarChar(255)
+  note           String?
+  splitType      SplitType @map("split_type")
+  version        Int       @default(1)
+  voidedAt       DateTime? @map("voided_at") @db.Timestamptz(3)
+  idempotencyKey String    @map("idempotency_key") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  group   Group          @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  payer   GroupMember    @relation(fields: [payerId, groupId], references: [id, groupId], onDelete: Restrict)
+  creator User           @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  splits  ExpenseSplit[]
+
+  @@unique([groupId, createdBy, idempotencyKey])
+  @@index([groupId, expenseDate, id])
+  @@index([payerId])
+  @@index([createdBy])
+  @@map("expenses")
+}
+
+model ExpenseSplit {
+  id                    String @id @default(uuid(7)) @db.Uuid
+  expenseId             String @map("expense_id") @db.Uuid
+  memberId              String @map("member_id") @db.Uuid
+  amountMinor           BigInt @map("amount_minor")
+  percentageBasisPoints Int?   @map("percentage_basis_points")
+
+  expense Expense     @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  member  GroupMember @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([expenseId, memberId])
+  @@index([memberId])
+  @@map("expense_splits")
+}
+
+model Settlement {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  groupId        String    @map("group_id") @db.Uuid
+  fromId         String    @map("from_id") @db.Uuid
+  toId           String    @map("to_id") @db.Uuid
+  createdBy      String    @map("created_by") @db.Uuid
+  amountMinor    BigInt    @map("amount_minor")
+  paidAt         DateTime  @map("paid_at") @db.Date
+  note           String?
+  voidedAt       DateTime? @map("voided_at") @db.Timestamptz(3)
+  idempotencyKey String    @map("idempotency_key") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  group   Group       @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  from    GroupMember @relation("SettlementFrom", fields: [fromId, groupId], references: [id, groupId], onDelete: Restrict)
+  to      GroupMember @relation("SettlementTo", fields: [toId, groupId], references: [id, groupId], onDelete: Restrict)
+  creator User        @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@unique([groupId, createdBy, idempotencyKey])
+  @@index([groupId, paidAt, id])
+  @@index([fromId])
+  @@index([toId])
+  @@index([createdBy])
+  @@map("settlements")
+}
+
+model ActivityLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  groupId    String   @map("group_id") @db.Uuid
+  actorId    String   @map("actor_id") @db.Uuid
+  entityType String   @map("entity_type") @db.VarChar(32)
+  entityId   String   @map("entity_id") @db.Uuid
+  action     String   @db.VarChar(32)
+  beforeData Json?    @map("before_data")
+  afterData  Json?    @map("after_data")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  actor User  @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([groupId, id])
+  @@index([actorId])
+  @@map("activity_logs")
+}
