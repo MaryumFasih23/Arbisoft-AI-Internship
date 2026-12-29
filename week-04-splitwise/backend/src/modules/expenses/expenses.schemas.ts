@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dateRangeFields, invalidRange, isValidRange } from '../../lib/date-range';
 import {
   noteSchema,
   minorAmountSchema,
@@ -67,15 +68,8 @@ export const versionSchema = z.object({ version: z.coerce.number().int().min(1) 
 export const expenseParams = z.object({ expenseId: z.uuid() });
 
 export const listExpensesSchema = pageSchema
-  .extend({
-    from: z.iso.date().optional(),
-    to: z.iso.date().optional(),
-    category: z.enum(categories).optional(),
-  })
-  .refine(({ from, to }) => !from || !to || from <= to, {
-    path: ['to'],
-    message: 'The end date must not be before the start date.',
-  });
+  .extend({ ...dateRangeFields, category: z.enum(categories).optional() })
+  .refine(isValidRange, invalidRange);
 
 export type SplitInput = z.infer<typeof splitSchema>;
 export type ExpenseInput = z.infer<typeof expenseSchema>;

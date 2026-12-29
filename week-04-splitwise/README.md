@@ -110,6 +110,15 @@ Every change to a group, its members, invitations, expenses and settlements is r
 - Refused changes and edits that change nothing are not recorded.
 - Entries never contain email addresses, tokens or passwords. Only members can read them.
 
+## Reports
+
+A report shows the total spending of a group, the spending per category, and what each member paid and was allocated. PostgreSQL adds up the expenses, voided ones are left out, and settlements do not count as spending. The dates can be limited. The balances in a report are always those of today.
+
+The same expenses can be exported as a CSV file. The API reads and sends them in batches, so an export of any size needs little memory. Text that a spreadsheet could run as a formula starts with an apostrophe.
+
+- `GET /api/groups/:id/reports?from=&to=`
+- `GET /api/groups/:id/export.csv?from=&to=`
+
 ## Database
 
 The ten tables follow the ERD in the scope document. The main rules are enforced by PostgreSQL as well as the API:
