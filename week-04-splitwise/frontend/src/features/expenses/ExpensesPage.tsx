@@ -66,12 +66,16 @@ export function ExpensesPage() {
 
   return (
     <div className="grid gap-10 lg:grid-cols-[2fr_1fr]">
-      <Section title="Expenses">
-        {!group.archivedAt && (
-          <Link to="expenses/new" className={`${buttonClass()} sm:justify-self-start`}>
-            Add expense
-          </Link>
-        )}
+      <Section
+        title="Expenses"
+        action={
+          !group.archivedAt && (
+            <Link to="expenses/new" className={buttonClass()}>
+              Add expense
+            </Link>
+          )
+        }
+      >
         <Filters field={field}>
           <SelectField label="Category" {...field('category')}>
             <option value="">All</option>
