@@ -15,6 +15,11 @@ export const positiveAmountSchema = minorAmountSchema.refine(
   'Enter an amount above zero.',
 );
 
+export function toDecimal(minor: bigint, digits: number) {
+  const text = minor.toString().padStart(digits + 1, '0');
+  return digits === 0 ? text : `${text.slice(0, -digits)}.${text.slice(-digits)}`;
+}
+
 const DAY = 24 * 60 * 60 * 1000;
 
 // Allows one day ahead of UTC, because it may already be tomorrow where the user lives.
