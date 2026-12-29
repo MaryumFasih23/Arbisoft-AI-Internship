@@ -88,7 +88,7 @@ Leaving and removing a member require that member's balance to be zero. Archivin
 
 - Balances are never stored. One query adds up the active records of a group, so they cannot drift from the history. Voided records do not count.
 - Every financial change is checked in its own transaction: the balances of the group must add up to zero, and people who have left must stay at zero. Otherwise it is undone.
-- The dashboard adds up groups with the same currency only.
+- The dashboard shows the balance of every group, and adds up groups with the same currency only.
 - Suggested repayments match the largest debt with the largest credit, using two priority queues. A group of n people needs at most n - 1 repayments, found in O(n log n). The result is not guaranteed to be the smallest possible number.
 
 Reading a balance takes longer as a group collects records. With 2,000 expenses and 20,000 shares it took about 50 ms on a laptop. Storing running totals would be the next step for much larger groups.
