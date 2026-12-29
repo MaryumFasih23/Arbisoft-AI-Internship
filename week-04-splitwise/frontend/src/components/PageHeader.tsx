@@ -1,12 +1,16 @@
 import type { ReactNode } from 'react';
+import { usePageTitle } from '../lib/use-page-title';
 
 interface Props {
   title: string;
+  // The title of the browser tab, when it says more than the heading.
+  pageTitle?: string;
   description?: ReactNode;
   action?: ReactNode;
 }
 
-export function PageHeader({ title, description, action }: Props) {
+export function PageHeader({ title, pageTitle = title, description, action }: Props) {
+  usePageTitle(pageTitle);
   return (
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div className="grid min-w-0 gap-1">

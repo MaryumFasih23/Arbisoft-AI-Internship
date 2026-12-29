@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Logo } from '../../components/Logo';
+import { usePageTitle } from '../../lib/use-page-title';
 
 const points = [
   'Record who paid and how the cost is shared.',
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export function AuthLayout({ title, description, children }: Props) {
+  usePageTitle(title);
   return (
     <div className="grid min-h-dvh bg-white lg:grid-cols-[2fr_3fr]">
       <aside className="bg-ink hidden flex-col justify-end gap-6 p-12 text-white lg:flex">
