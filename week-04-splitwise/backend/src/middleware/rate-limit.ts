@@ -56,3 +56,6 @@ export const tokenLimiter = () => createLimiter({ limit: 20, failuresOnly: true 
 
 export const inviteLimiter = () =>
   createLimiter({ limit: 30, windowMs: 60 * MINUTE, key: (req) => req.userId });
+
+// Exports read much more data than other requests.
+export const exportLimiter = () => createLimiter({ limit: 30, key: (req) => req.userId });
