@@ -22,7 +22,7 @@ export const groupApi: Api = {
   ...loggedIn,
   'GET /groups?archived=false': page(group),
   'GET /activity?limit=10': page(),
-  'GET /balances': { body: { items: [] } },
+  'GET /balances': { body: { items: [], groups: {} } },
   'GET /groups/g1': { body: group },
   'GET /groups/g1/members': page(you, sara),
   'GET /groups/g1/members?limit=50': page(you, sara),

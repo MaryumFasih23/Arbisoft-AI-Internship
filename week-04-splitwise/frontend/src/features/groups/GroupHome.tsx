@@ -1,7 +1,9 @@
-import { Link, NavLink, Outlet, useOutletContext } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router';
 import { buttonClass } from '../../components/button-class';
 import { PageHeader } from '../../components/PageHeader';
 import { Tag } from '../../components/Tag';
+import { useUserBalances } from '../balances/balances-api';
+import { NetAmount } from '../balances/NetAmount';
 import type { Group } from './groups-api';
 
 const tabs = [
@@ -19,15 +21,26 @@ const tabClass = ({ isActive }: { isActive: boolean }) =>
 // The header and tabs shared by the main pages of a group.
 export function GroupHome() {
   const group = useOutletContext<Group>();
+  const net = useUserBalances().data?.groups[group.id];
+  const { pathname } = useLocation();
+  const tab = tabs.find(({ to }) => pathname.endsWith(`/${to}`)) ?? tabs[0]!;
 
   return (
     <div className="grid gap-8">
       <div className="grid gap-5">
         <PageHeader
           title={group.name}
+          pageTitle={`${tab.label}, ${group.name}`}
           description={
-            <span className="flex flex-wrap items-center gap-2">
-              Expenses in {group.currency} {group.archivedAt && <Tag>Archived, read-only</Tag>}
+            <span className="grid gap-1">
+              <span className="flex flex-wrap items-center gap-2">
+                Expenses in {group.currency} {group.archivedAt && <Tag>Archived, read-only</Tag>}
+              </span>
+              {net && (
+                <span className="text-lg">
+                  <NetAmount net={net} currency={group} isYou />
+                </span>
+              )}
             </span>
           }
           action={

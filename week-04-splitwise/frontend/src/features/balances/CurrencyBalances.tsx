@@ -1,12 +1,12 @@
 import { ErrorState } from '../../components/ErrorState';
 import { Section } from '../../components/Section';
 import { formatMoney } from '../../lib/money';
-import { useCurrencyBalances } from './balances-api';
+import { useUserBalances } from './balances-api';
 import { NetAmount } from './NetAmount';
 
 // The dashboard totals. Currencies are never added together.
 export function CurrencyBalances() {
-  const { data, error, refetch } = useCurrencyBalances();
+  const { data, error, refetch } = useUserBalances();
 
   if (data?.items.length === 0) return null;
   return (
