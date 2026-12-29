@@ -17,7 +17,8 @@
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces && tsc -p e2e",
     "test": "npm run test --workspaces",
-    "test:e2e": "npm run build && playwright test -c e2e"
+    "test:e2e": "npm run build && playwright test -c e2e",
+    "test:browsers": "npm run build && playwright test -c e2e/browsers.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -31,5 +32,12 @@
     "prettier": "^3.10.3",
     "typescript": "5.9",
     "typescript-eslint": "^8.77.0"
+  },
+  "overrides": {
+    "effect": "^3.22.1",
+    "mysql2": "^3.24.7",
+    "parse5": "^8.1.1",
+    "minimatch": "^11.0.8",
+    "glob": "^15.0.0"
   }
 }
