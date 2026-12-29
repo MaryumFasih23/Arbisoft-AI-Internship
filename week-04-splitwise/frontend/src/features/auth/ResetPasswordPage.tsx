@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
 import { buttonClass } from '../../components/button-class';
-import { linkClass } from '../../components/link-class';
+import { textButtonClass } from '../../components/link-class';
 import { TextField } from '../../components/TextField';
 import { useForm } from '../../lib/use-form';
 import { useLinkToken } from '../../lib/use-link-token';
@@ -35,7 +35,7 @@ export function ResetPasswordPage() {
         title="This link is incomplete"
         description="Open the link from your email again, or request a new one."
       >
-        <Link to="/forgot-password" className={linkClass}>
+        <Link to="/forgot-password" className={textButtonClass}>
           Request a new link
         </Link>
       </AuthLayout>
@@ -70,7 +70,7 @@ export function ResetPasswordPage() {
           Change password
         </Button>
       </form>
-      <Link to="/forgot-password" className={linkClass}>
+      <Link to="/forgot-password" className={textButtonClass}>
         Request a new link
       </Link>
     </AuthLayout>

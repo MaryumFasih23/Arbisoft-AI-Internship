@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
-import { linkClass } from '../../components/link-class';
+import { textButtonClass } from '../../components/link-class';
 import { TextField } from '../../components/TextField';
 import { useForm } from '../../lib/use-form';
 import { forgotPassword } from './auth-api';
@@ -33,7 +33,7 @@ export function ForgotPasswordPage() {
           Send link
         </Button>
       </form>
-      <Link to="/login" className={linkClass}>
+      <Link to="/login" className={textButtonClass}>
         Back to log in
       </Link>
     </AuthLayout>

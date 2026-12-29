@@ -1,9 +1,9 @@
 import { Link } from 'react-router';
-import { linkClass } from './link-class';
+import { textButtonClass } from './link-class';
 
 export function BackLink({ to, children }: { to: string; children: string }) {
   return (
-    <Link to={to} className={`${linkClass} justify-self-start`}>
+    <Link to={to} className={textButtonClass}>
       {children}
     </Link>
   );

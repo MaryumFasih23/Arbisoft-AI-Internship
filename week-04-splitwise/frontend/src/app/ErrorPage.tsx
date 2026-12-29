@@ -1,3 +1,4 @@
+import { Button } from '../components/Button';
 import { StatusPage } from '../components/StatusPage';
 
 export function ErrorPage() {
@@ -5,15 +6,7 @@ export function ErrorPage() {
     <StatusPage
       title="This page could not be displayed"
       message="Something unexpected happened. Reload the page to try again."
-      action={
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="bg-brand hover:bg-brand-dark min-h-11 rounded-lg px-4 font-medium text-white"
-        >
-          Reload
-        </button>
-      }
+      action={<Button onClick={() => window.location.reload()}>Reload</Button>}
     />
   );
 }
