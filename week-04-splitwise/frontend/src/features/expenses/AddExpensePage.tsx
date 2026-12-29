@@ -2,6 +2,7 @@ import { Navigate, useNavigate, useOutletContext } from 'react-router';
 import { ErrorState } from '../../components/ErrorState';
 import { PageHeader } from '../../components/PageHeader';
 import { PageLoader } from '../../components/PageLoader';
+import { useNotify } from '../../lib/notice-context';
 import { useIdempotencyKey } from '../../lib/use-idempotency-key';
 import { useAllMembers, useChangeGroup, type Group } from '../groups/groups-api';
 import { ExpenseForm } from './ExpenseForm';
@@ -9,6 +10,7 @@ import { ExpenseForm } from './ExpenseForm';
 export function AddExpensePage() {
   const group = useOutletContext<Group>();
   const navigate = useNavigate();
+  const notify = useNotify();
   const members = useAllMembers(group.id);
   const change = useChangeGroup(group.id);
   const headers = useIdempotencyKey();
@@ -34,6 +36,7 @@ export function AddExpensePage() {
             body,
             headers,
           });
+          notify('Expense added.');
           await navigate(groupPath, { replace: true });
         }}
       />

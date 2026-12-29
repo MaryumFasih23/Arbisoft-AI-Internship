@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { groupApi } from '../test/fixtures';
 import { failure, loggedIn, loggedOut, renderApp } from '../test/render-app';
 
 describe('routes', () => {
@@ -22,6 +23,19 @@ describe('routes', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading');
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('names every page in the browser tab and moves the focus with it', async () => {
+    renderApp('/groups/g1', groupApi);
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Balances' }));
+    expect(document.title).toBe('Balances, Flat | Shared Expenses');
+    expect(screen.getByRole('link', { name: 'Balances' })).toHaveFocus();
+
+    // This link disappears with its page, so the focus goes to the new content.
+    await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    expect(document.title).toBe('Flat settings | Shared Expenses');
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 
   it('offers a retry when the server is not available', async () => {

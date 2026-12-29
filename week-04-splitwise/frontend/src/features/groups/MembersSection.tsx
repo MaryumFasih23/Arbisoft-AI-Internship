@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { linkClass } from '../../components/link-class';
+import { textButtonClass } from '../../components/link-class';
 import { PagedList } from '../../components/PagedList';
 import { Section } from '../../components/Section';
 import { useMembers, type Group } from './groups-api';
@@ -14,7 +14,7 @@ export function MembersSection({ group }: { group: Group }) {
         {(member) => <MemberRow member={member} />}
       </PagedList>
       {group.isOwner && !group.archivedAt && (
-        <Link to="settings" className={`${linkClass} justify-self-start`}>
+        <Link to="settings" className={textButtonClass}>
           Invite people
         </Link>
       )}

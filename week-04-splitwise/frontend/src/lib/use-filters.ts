@@ -23,7 +23,7 @@ export function useFilters(names: string[]) {
           else current.delete(name);
           return current;
         },
-        { replace: true },
+        { replace: true, preventScrollReset: true },
       ),
   });
 

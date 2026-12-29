@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { linkClass } from '../../components/link-class';
+import { textButtonClass } from '../../components/link-class';
 import { PagedList } from '../../components/PagedList';
 import { formatDateTime } from '../../lib/format';
 import type { PagesQuery } from '../../lib/use-pages';
@@ -31,7 +31,7 @@ function ActivityDetails({ activity }: { activity: Activity }) {
       {activity.entityType === 'expense' && (
         <Link
           to={`/groups/${activity.groupId}/expenses/${activity.entityId}`}
-          className={`${linkClass} justify-self-start text-sm`}
+          className={`${textButtonClass} -mb-2 text-sm`}
         >
           View expense
         </Link>

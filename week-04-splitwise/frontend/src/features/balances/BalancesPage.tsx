@@ -43,15 +43,9 @@ export function BalancesPage() {
     if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
     return <PageLoader />;
   }
-  const you = balances.members.find(({ isYou }) => isYou);
 
   return (
     <div className="grid gap-10">
-      {you && (
-        <p className="text-xl">
-          <NetAmount net={you.netMinor} currency={group} isYou />
-        </p>
-      )}
       <div className="grid gap-10 lg:grid-cols-2">
         <Section title="Members">
           <ul

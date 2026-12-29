@@ -149,6 +149,9 @@ describe('dashboard balances', () => {
       { currency: 'JPY', minorDigits: 0, owedMinor: '0', owesMinor: '300', netMinor: '-300' },
       { currency: 'PKR', minorDigits: 2, owedMinor: '1000', owesMinor: '300', netMinor: '700' },
     ]);
+    expect((await as('get', '/balances')).body).toMatchObject({
+      groups: { [team.groupId]: '1000', [others[0].groupId]: '-300', [others[1].groupId]: '-300' },
+    });
   });
 
   it('ignores voided expenses and is empty without groups', async () => {

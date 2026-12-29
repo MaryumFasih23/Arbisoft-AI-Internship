@@ -2,10 +2,24 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { group, groupApi, page, sara, you } from '../../test/fixtures';
 import { failure, renderApp } from '../../test/render-app';
+import { currencies } from './currencies';
 
 const user = userEvent.setup();
 
 const joinedAt = '2026-01-05T10:00:00.000Z';
+
+describe('currencies', () => {
+  it('offers only currencies the server knows', () => {
+    // The server checks against the list of Node.js.
+    const known = new Set(Intl.supportedValuesOf('currency'));
+    const codes = currencies.map(({ code }) => code);
+
+    expect(codes.filter((code) => !known.has(code))).toEqual([]);
+    expect(codes).toEqual([...new Set(codes)].sort());
+    expect(codes).toContain('PKR');
+    expect(codes).not.toContain('ITL');
+  });
+});
 
 describe('group list', () => {
   it('shows a loading state and then the groups', async () => {

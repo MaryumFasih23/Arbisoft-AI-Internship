@@ -94,7 +94,7 @@ export function ExpenseForm({ group, members, expense, cancelTo, onSave }: Props
     >
       {form.formError && <Alert>{form.formError}</Alert>}
       <TextField label="Description" autoComplete="off" {...form.field('description')} />
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid items-start gap-5 sm:grid-cols-2">
         <TextField
           label={`Amount (${group.currency})`}
           inputMode="decimal"

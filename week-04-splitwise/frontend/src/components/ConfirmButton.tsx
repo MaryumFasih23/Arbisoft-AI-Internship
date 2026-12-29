@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { errorMessage } from '../lib/api-error';
+import { useNotify } from '../lib/notice-context';
 import { Alert } from './Alert';
 import { Button } from './Button';
 import type { ButtonVariant } from './button-class';
@@ -10,6 +11,8 @@ interface Props {
   message: string;
   variant?: ButtonVariant;
   accessibleLabel?: string;
+  // Shown after the action has succeeded.
+  success: string;
   onConfirm: () => Promise<unknown>;
 }
 
@@ -20,10 +23,12 @@ export function ConfirmButton({
   message,
   variant = 'secondary',
   accessibleLabel,
+  success,
   onConfirm,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const notify = useNotify();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -33,6 +38,7 @@ export function ConfirmButton({
     try {
       await onConfirm();
       dialog.current?.close();
+      notify(success);
     } catch (reason) {
       setError(errorMessage(reason));
     } finally {

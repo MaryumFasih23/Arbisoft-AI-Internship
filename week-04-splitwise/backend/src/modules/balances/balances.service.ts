@@ -101,36 +101,43 @@ export async function getGroupBalances(groupId: string, userId: string) {
   };
 }
 
-// What the user owes and is owed, separately for each currency.
-export async function getCurrencyBalances(userId: string) {
-  const rows = await prisma.$queryRaw<{ currency: string; owed: string; owes: string }[]>`
-    SELECT currency,
-      COALESCE(SUM(net) FILTER (WHERE net > 0), 0)::text AS owed,
-      COALESCE(-SUM(net) FILTER (WHERE net < 0), 0)::text AS owes
-    FROM (
-      SELECT g.currency,
-        COALESCE((SELECT SUM(amount_minor) FROM expenses
-          WHERE payer_id = m.id AND voided_at IS NULL), 0)
-        - COALESCE((SELECT SUM(s.amount_minor) FROM expense_splits s
-          JOIN expenses e ON e.id = s.expense_id
-          WHERE s.member_id = m.id AND e.voided_at IS NULL), 0)
-        + COALESCE((SELECT SUM(amount_minor) FROM settlements
-          WHERE from_id = m.id AND voided_at IS NULL), 0)
-        - COALESCE((SELECT SUM(amount_minor) FROM settlements
-          WHERE to_id = m.id AND voided_at IS NULL), 0) AS net
-      FROM group_members m JOIN groups g ON g.id = m.group_id
-      WHERE m.user_id = ${userId}::uuid AND m.status = 'active'
-    ) balances
-    GROUP BY currency
-    ORDER BY currency`;
+// What the user owes and is owed in every group, and in total for each currency.
+export async function getUserBalances(userId: string) {
+  const rows = await prisma.$queryRaw<{ groupId: string; currency: string; net: string }[]>`
+    SELECT g.id AS "groupId", g.currency,
+      (COALESCE((SELECT SUM(amount_minor) FROM expenses
+        WHERE payer_id = m.id AND voided_at IS NULL), 0)
+      - COALESCE((SELECT SUM(s.amount_minor) FROM expense_splits s
+        JOIN expenses e ON e.id = s.expense_id
+        WHERE s.member_id = m.id AND e.voided_at IS NULL), 0)
+      + COALESCE((SELECT SUM(amount_minor) FROM settlements
+        WHERE from_id = m.id AND voided_at IS NULL), 0)
+      - COALESCE((SELECT SUM(amount_minor) FROM settlements
+        WHERE to_id = m.id AND voided_at IS NULL), 0))::text AS net
+    FROM group_members m JOIN groups g ON g.id = m.group_id
+    WHERE m.user_id = ${userId}::uuid AND m.status = 'active'
+    ORDER BY g.currency`;
 
-  return rows.map(({ currency, owed, owes }) => ({
-    currency,
-    minorDigits: minorDigits(currency),
-    owedMinor: owed,
-    owesMinor: owes,
-    netMinor: (BigInt(owed) - BigInt(owes)).toString(),
-  }));
+  const totals = new Map<string, { owed: bigint; owes: bigint }>();
+  for (const { currency, net } of rows) {
+    const total = totals.get(currency) ?? { owed: 0n, owes: 0n };
+    const amount = BigInt(net);
+    if (amount > 0n) total.owed += amount;
+    else total.owes -= amount;
+    totals.set(currency, total);
+  }
+
+  return {
+    items: Array.from(totals, ([currency, { owed, owes }]) => ({
+      currency,
+      minorDigits: minorDigits(currency),
+      owedMinor: owed.toString(),
+      owesMinor: owes.toString(),
+      netMinor: (owed - owes).toString(),
+    })),
+    // The net balance by group ID.
+    groups: Object.fromEntries(rows.map(({ groupId, net }) => [groupId, net])),
+  };
 }
 
 // Runs after every financial change, inside its transaction. An error undoes the change.

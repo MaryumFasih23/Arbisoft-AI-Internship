@@ -37,8 +37,14 @@ export const useGroupBalances = (groupId: string) =>
     queryFn: ({ signal }) => api<GroupBalances>(`/groups/${groupId}/balances`, { signal }),
   });
 
-export const useCurrencyBalances = () =>
+interface UserBalances {
+  items: CurrencyBalance[];
+  // The net balance by group ID.
+  groups: Record<string, string>;
+}
+
+export const useUserBalances = () =>
   useQuery({
     queryKey: balancesKey,
-    queryFn: ({ signal }) => api<{ items: CurrencyBalance[] }>('/balances', { signal }),
+    queryFn: ({ signal }) => api<UserBalances>('/balances', { signal }),
   });

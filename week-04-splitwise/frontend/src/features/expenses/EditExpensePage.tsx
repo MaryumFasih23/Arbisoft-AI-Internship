@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useOutletContext, useParams } from 'react-router
 import { ErrorState } from '../../components/ErrorState';
 import { PageHeader } from '../../components/PageHeader';
 import { PageLoader } from '../../components/PageLoader';
+import { useNotify } from '../../lib/notice-context';
 import { useAllMembers, useChangeGroup, type Group, type Member } from '../groups/groups-api';
 import { ExpenseForm } from './ExpenseForm';
 import { useExpense, type Expense } from './expenses-api';
@@ -15,6 +16,7 @@ interface Props {
 
 function EditExpense({ group, members, ...props }: Props) {
   const navigate = useNavigate();
+  const notify = useNotify();
   const change = useChangeGroup(group.id);
   // The version the form was filled with. A later one, loaded in the background, must not be
   // overwritten with these values.
@@ -33,6 +35,7 @@ function EditExpense({ group, members, ...props }: Props) {
           method: 'PATCH',
           body: { ...body, version: expense.version },
         });
+        notify('Expense updated.');
         await navigate(expensePath, { replace: true });
       }}
     />

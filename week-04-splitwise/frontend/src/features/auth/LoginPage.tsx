@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
-import { linkClass } from '../../components/link-class';
+import { linkClass, textButtonClass } from '../../components/link-class';
 import { TextField } from '../../components/TextField';
 import { ApiError } from '../../lib/api-error';
 import { useForm } from '../../lib/use-form';
@@ -49,7 +49,7 @@ export function LoginPage() {
       </form>
       {unverifiedEmail && <ResendVerification key={unverifiedEmail} email={unverifiedEmail} />}
       <div className="grid gap-3">
-        <Link to="/forgot-password" className={`${linkClass} justify-self-start`}>
+        <Link to="/forgot-password" className={textButtonClass}>
           Forgot your password?
         </Link>
         <p>

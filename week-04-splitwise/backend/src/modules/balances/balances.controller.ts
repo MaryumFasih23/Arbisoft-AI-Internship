@@ -8,5 +8,5 @@ export async function getForGroup(req: Request, res: Response) {
 }
 
 export async function getForUser(req: Request, res: Response) {
-  res.json({ items: await service.getCurrencyBalances(req.userId) });
+  res.json(await service.getUserBalances(req.userId));
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
 import { buttonClass } from '../../components/button-class';
-import { linkClass } from '../../components/link-class';
+import { textButtonClass } from '../../components/link-class';
 import { errorMessage } from '../../lib/api-error';
 import { useLinkToken } from '../../lib/use-link-token';
 import { verifyEmail } from './auth-api';
@@ -29,7 +29,7 @@ export function VerifyEmailPage() {
         title="This link is incomplete"
         description="Open the link from your email again, or log in to request a new one."
       >
-        <Link to="/login" className={linkClass}>
+        <Link to="/login" className={textButtonClass}>
           Go to log in
         </Link>
       </AuthLayout>

@@ -13,6 +13,7 @@ import { TextField } from '../../components/TextField';
 import { today } from '../../lib/format';
 import { amountSchema, noteSchema } from '../../lib/form-schemas';
 import { formatMoney, toDecimal } from '../../lib/money';
+import { useNotify } from '../../lib/notice-context';
 import { useForm } from '../../lib/use-form';
 import { useIdempotencyKey } from '../../lib/use-idempotency-key';
 import { useGroupBalances, type GroupBalances, type MemberBalance } from '../balances/balances-api';
@@ -54,6 +55,7 @@ function MemberOptions({ members }: { members: MemberBalance[] }) {
 
 function SettlementForm({ group, balances }: { group: Group; balances: GroupBalances }) {
   const navigate = useNavigate();
+  const notify = useNotify();
   const change = useChangeGroup(group.id);
   const headers = useIdempotencyKey();
   const [params] = useSearchParams();
@@ -85,11 +87,12 @@ function SettlementForm({ group, balances }: { group: Group; balances: GroupBala
           body,
           headers,
         });
+        notify('Repayment recorded.');
         await navigate(balancesPath, { replace: true });
       })}
     >
       {form.formError && <Alert>{form.formError}</Alert>}
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid items-start gap-5 sm:grid-cols-2">
         <SelectField label="Who paid" {...form.field('fromId')}>
           <MemberOptions members={members.filter(({ netMinor }) => BigInt(netMinor) < 0n)} />
         </SelectField>

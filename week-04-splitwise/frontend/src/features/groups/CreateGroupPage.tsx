@@ -5,6 +5,7 @@ import { buttonClass } from '../../components/button-class';
 import { PageHeader } from '../../components/PageHeader';
 import { SelectField } from '../../components/SelectField';
 import { TextField } from '../../components/TextField';
+import { useNotify } from '../../lib/notice-context';
 import { useForm } from '../../lib/use-form';
 import { currencies } from './currencies';
 import { createGroupSchema } from './group-schemas';
@@ -14,6 +15,7 @@ const CURRENCY_HINT = 'Used for every expense. It cannot be changed later.';
 
 export function CreateGroupPage() {
   const navigate = useNavigate();
+  const notify = useNotify();
   const createGroup = useCreateGroup();
   const form = useForm(createGroupSchema, { name: '', currency: 'PKR' });
 
@@ -25,6 +27,7 @@ export function CreateGroupPage() {
         className="grid gap-5"
         onSubmit={form.handleSubmit(async (values) => {
           const group = await createGroup.mutateAsync(values);
+          notify('Group created. Invite people in its settings.');
           await navigate(`/groups/${group.id}`, { replace: true });
         })}
       >

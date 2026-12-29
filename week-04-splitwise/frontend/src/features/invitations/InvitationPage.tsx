@@ -4,7 +4,7 @@ import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
 import { buttonClass } from '../../components/button-class';
 import { ErrorState } from '../../components/ErrorState';
-import { linkClass } from '../../components/link-class';
+import { textButtonClass } from '../../components/link-class';
 import { PageLoader } from '../../components/PageLoader';
 import { api } from '../../lib/api';
 import { ApiError, errorMessage } from '../../lib/api-error';
@@ -27,7 +27,7 @@ const closedMessages = {
 };
 
 const homeLink = (
-  <Link to="/" className={linkClass}>
+  <Link to="/" className={textButtonClass}>
     Go to your groups
   </Link>
 );

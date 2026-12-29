@@ -4,6 +4,7 @@ import { groupApi } from '../../test/fixtures';
 import { failure, renderApp } from '../../test/render-app';
 
 const none = { paidMinor: '0', shareMinor: '0', sentMinor: '0', receivedMinor: '0' };
+const userBalances = { body: { items: [], groups: { g1: '-150000' } } };
 const balances = {
   members: [
     {
@@ -32,6 +33,7 @@ describe('group balances', () => {
   it('shows every balance in words and the suggested repayments', async () => {
     renderApp('/groups/g1/balances', {
       ...groupApi,
+      'GET /balances': userBalances,
       'GET /groups/g1/balances': { body: balances },
     });
 
@@ -57,6 +59,7 @@ describe('group balances', () => {
     let fails = true;
     renderApp('/groups/g1/balances', {
       ...groupApi,
+      'GET /balances': userBalances,
       'GET /groups/g1/balances': () =>
         fails ? failure(400, 'BAD_REQUEST', 'Not available.') : { body: balances },
     });
@@ -64,7 +67,7 @@ describe('group balances', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Not available.');
     fails = false;
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText(/You owe/)).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'balances' })).toBeInTheDocument();
   });
 });
 
@@ -74,6 +77,7 @@ describe('dashboard balances', () => {
       ...groupApi,
       'GET /balances': {
         body: {
+          groups: { g1: '700' },
           items: [
             { currency: 'JPY', minorDigits: 0, owedMinor: '0', owesMinor: '300', netMinor: '-300' },
             {
@@ -91,6 +95,9 @@ describe('dashboard balances', () => {
     const list = await screen.findByRole('list', { name: 'your balances' });
     const [yen, rupees] = within(list).getAllByRole('listitem');
     expect(yen).toHaveTextContent('You owe ¥300');
+    expect(await screen.findByRole('link', { name: /Flat/ })).toHaveTextContent(
+      /You are owed PKR.7\.00/,
+    );
     expect(rupees).toHaveTextContent(
       /You are owed PKR.7\.00Owed to you PKR.9\.00, you owe PKR.2\.00/,
     );

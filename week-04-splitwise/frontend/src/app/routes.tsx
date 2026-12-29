@@ -1,4 +1,5 @@
-import { Outlet, type RouteObject } from 'react-router';
+import { Outlet, ScrollRestoration, type RouteObject } from 'react-router';
+import { NoticeProvider } from '../components/NoticeProvider';
 import { ActivityPage } from '../features/activity/ActivityPage';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
@@ -30,7 +31,10 @@ export const routes: RouteObject[] = [
   {
     element: (
       <AuthProvider>
-        <Outlet />
+        <NoticeProvider>
+          <Outlet />
+        </NoticeProvider>
+        <ScrollRestoration />
       </AuthProvider>
     ),
     errorElement: <ErrorPage />,

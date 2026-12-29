@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { buttonClass } from '../../components/button-class';
-import { linkClass } from '../../components/link-class';
+import { textButtonClass } from '../../components/link-class';
 import { PagedList } from '../../components/PagedList';
 import { PageHeader } from '../../components/PageHeader';
 import { Section } from '../../components/Section';
 import { Tag } from '../../components/Tag';
 import { ActivityList } from '../activity/ActivityList';
 import { CurrencyBalances } from '../balances/CurrencyBalances';
+import { useUserBalances } from '../balances/balances-api';
+import { NetAmount } from '../balances/NetAmount';
 import { useUser } from '../auth/auth-context';
 import { useGroups, useRecentActivity, type Group } from './groups-api';
 
-function GroupRow({ group }: { group: Group }) {
+function GroupRow({ group, net }: { group: Group; net?: string }) {
   return (
     <Link
       to={`/groups/${group.id}`}
@@ -19,6 +21,11 @@ function GroupRow({ group }: { group: Group }) {
     >
       <span className="grid min-w-0">
         <span className="font-semibold wrap-anywhere">{group.name}</span>
+        {net && (
+          <span className="text-sm">
+            <NetAmount net={net} currency={group} isYou />
+          </span>
+        )}
         <span className="text-muted text-sm">
           {group.memberCount === 1 ? '1 member' : `${group.memberCount} members`}, {group.currency}
         </span>
@@ -32,6 +39,7 @@ export function GroupsPage() {
   const { displayName } = useUser();
   const [archived, setArchived] = useState(false);
   const groups = useGroups(archived);
+  const balances = useUserBalances();
   const activity = useRecentActivity();
 
   return (
@@ -57,13 +65,9 @@ export function GroupsPage() {
                 : 'You are not in a group yet. Create one, or open the link in an invitation email.'
             }
           >
-            {(group) => <GroupRow group={group} />}
+            {(group) => <GroupRow group={group} net={balances.data?.groups[group.id]} />}
           </PagedList>
-          <button
-            type="button"
-            onClick={() => setArchived(!archived)}
-            className={`${linkClass} min-h-11 justify-self-start`}
-          >
+          <button type="button" onClick={() => setArchived(!archived)} className={textButtonClass}>
             {archived ? 'Show active groups' : 'Show archived groups'}
           </button>
         </Section>
