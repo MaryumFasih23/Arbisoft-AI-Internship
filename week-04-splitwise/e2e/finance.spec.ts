@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { linkFromEmail, newAccount, openAs } from './helpers';
+import { linkFromEmail, newAccount, openAs, openLink } from './helpers';
 
 const row = (page: Page, list: string, text: string) =>
   page.getByRole('list', { name: list }).getByRole('listitem').filter({ hasText: text });
 
 async function startExpense(page: Page, description: string, amount: string) {
-  await page.getByRole('link', { name: 'Add expense' }).click();
+  await openLink(page.getByRole('link', { name: 'Add expense' }), 'Add expense');
   await page.getByLabel('Description').fill(description);
   await page.getByLabel('Amount (PKR)').fill(amount);
   await page.getByLabel('Category').selectOption('Food');
@@ -23,7 +23,7 @@ test('two members share expenses, repay them in two steps and see the history', 
   const owner = await openAs(browser, newAccount('Amna'));
   const member = await openAs(browser, sara);
 
-  await owner.getByRole('link', { name: 'New group' }).click();
+  await openLink(owner.getByRole('link', { name: 'New group' }), 'New group');
   await owner.getByLabel('Group name').fill('Road trip');
   await owner.getByRole('button', { name: 'Create group' }).click();
   await expect(owner.getByRole('heading', { name: 'Road trip' })).toBeVisible();
@@ -58,19 +58,18 @@ test('two members share expenses, repay them in two steps and see the history', 
   await expect(row(member, 'expenses', 'Tickets')).toContainText('80.00');
 
   // Amna paid 160.01 and owes 130.01 or 130.00 of it, depending on who got the last cent.
-  await member.getByRole('link', { name: 'Balances' }).click();
+  await openLink(member.getByRole('link', { name: 'Balances' }), 'Suggested repayments');
   await expect(row(member, 'balances', 'Sara')).toContainText(/Owes PKR.(30\.01|30\.00)/);
   await expect(row(member, 'suggested repayments', 'Sara pays Amna')).toBeVisible();
-  await member.getByRole('link', { name: 'Expenses', exact: true }).click();
+  await openLink(member.getByRole('link', { name: 'Expenses', exact: true }), 'Expenses');
 
   // Members cannot change the expenses of others, but the owner can.
-  await row(member, 'expenses', 'Fuel').getByRole('link').click();
-  await expect(member.getByRole('heading', { name: 'Fuel' })).toBeVisible();
+  await openLink(row(member, 'expenses', 'Fuel').getByRole('link'), 'Fuel');
   await expect(member.getByRole('link', { name: 'Edit' })).toBeHidden();
 
   await owner.goto(groupUrl);
-  await row(owner, 'expenses', 'Tickets').getByRole('link').click();
-  await owner.getByRole('link', { name: 'Edit' }).click();
+  await openLink(row(owner, 'expenses', 'Tickets').getByRole('link'), 'Tickets');
+  await openLink(owner.getByRole('link', { name: 'Edit' }), 'Edit expense');
   await owner.getByLabel('Amount (PKR)').fill('90');
   await owner.getByRole('button', { name: 'Save changes' }).click();
   await expect(owner.getByRole('list', { name: 'shares' })).toContainText('67.50');
@@ -82,7 +81,10 @@ test('two members share expenses, repay them in two steps and see the history', 
   // Without the voided expense, Sara owes half of the dinner and 40.00 for the fuel.
   await member.goto(`${groupUrl}/balances`);
   await expect(member.getByText(/You owe PKR.90\.0[01]/)).toBeVisible();
-  await member.getByRole('link', { name: 'Record: Sara pays Amna' }).click();
+  await openLink(
+    member.getByRole('link', { name: 'Record: Sara pays Amna' }),
+    'Record a repayment',
+  );
   await member.getByLabel('Amount (PKR)').fill('90.02');
   await member.getByRole('button', { name: 'Record repayment' }).click();
   await expect(member.getByText(/Enter at most PKR.90\.0[01]/)).toBeVisible();
@@ -90,7 +92,10 @@ test('two members share expenses, repay them in two steps and see the history', 
   await member.getByRole('button', { name: 'Record repayment' }).click();
   await expect(member.getByText(/You owe PKR.50\.0[01]/)).toBeVisible();
 
-  await member.getByRole('link', { name: 'Record: Sara pays Amna' }).click();
+  await openLink(
+    member.getByRole('link', { name: 'Record: Sara pays Amna' }),
+    'Record a repayment',
+  );
   await expect(member.getByLabel('Amount (PKR)')).toHaveValue(/50\.0[01]/);
   await member.getByRole('button', { name: 'Record repayment' }).click();
   await expect(member.getByText('You are settled up')).toBeVisible();

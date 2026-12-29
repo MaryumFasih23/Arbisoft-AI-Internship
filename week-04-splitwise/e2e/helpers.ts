@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { MAIL_URL } from './urls';
 
 export const PASSWORD = 'correct horse battery';
@@ -61,4 +61,11 @@ export async function openAs(browser: Browser, account: Account) {
   await logIn(page, account.email);
   await expect(page.getByRole('heading', { name: 'Groups', exact: true })).toBeVisible();
   return page;
+}
+
+// Follows a link and waits for its page. React Router keeps the old page on the screen for a
+// moment, so typing right after a click could reach a field of the old page.
+export async function openLink(link: Locator, heading: string) {
+  await link.click();
+  await expect(link.page().getByRole('heading', { name: heading, exact: true })).toBeVisible();
 }
