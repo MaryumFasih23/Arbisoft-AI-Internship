@@ -48,6 +48,7 @@ function ExpenseDetails({ expense, group }: { expense: Expense; group: Group }) 
                 variant="danger"
                 title={`Void ${description}?`}
                 message="It no longer counts towards the balances but stays in the history. This cannot be undone."
+                success="Expense voided."
                 onConfirm={() =>
                   change.mutateAsync({
                     path: `/expenses/${expense.id}?version=${version}`,

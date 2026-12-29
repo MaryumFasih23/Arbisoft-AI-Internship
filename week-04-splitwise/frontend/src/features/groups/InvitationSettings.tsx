@@ -76,6 +76,7 @@ function InvitationRow({
             variant="danger"
             title="Withdraw this invitation?"
             message={`The link sent to ${email} stops working.`}
+            success="Invitation withdrawn."
             onConfirm={() => revoke.mutateAsync({ path: `/invites/${id}`, method: 'DELETE' })}
           />
         </div>

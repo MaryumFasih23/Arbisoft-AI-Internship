@@ -32,6 +32,7 @@ function OwnerSettings({ group }: { group: Group }) {
                     accessibleLabel={`Make owner: ${member.displayName}`}
                     title={`Make ${member.displayName} the owner?`}
                     message="You will stay in the group as a member and can no longer manage it."
+                    success={`${member.displayName} is the owner now.`}
                     onConfirm={() =>
                       change.mutateAsync({
                         path: `${path}/transfer-owner`,
@@ -46,6 +47,7 @@ function OwnerSettings({ group }: { group: Group }) {
                     variant="danger"
                     title={`Remove ${member.displayName}?`}
                     message="They lose access to the group. Its history stays unchanged."
+                    success={`${member.displayName} was removed.`}
                     onConfirm={() =>
                       change.mutateAsync({ path: `${path}/members/${member.id}`, method: 'DELETE' })
                     }
@@ -66,6 +68,7 @@ function OwnerSettings({ group }: { group: Group }) {
             variant="danger"
             title={`Archive ${group.name}?`}
             message="The group becomes read-only and its pending invitations stop working."
+            success="Group archived."
             onConfirm={() => change.mutateAsync({ path: `${path}/archive`, method: 'POST' })}
           />
         </div>
@@ -91,6 +94,7 @@ function MemberSettings({ group }: { group: Group }) {
             variant="danger"
             title={`Leave ${group.name}?`}
             message="You can come back only with a new invitation."
+            success={`You left ${group.name}.`}
             onConfirm={() => leave.mutateAsync(you.id)}
           />
         </div>

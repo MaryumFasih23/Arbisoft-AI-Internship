@@ -156,7 +156,7 @@ describe('emailed links', () => {
     await type('Email', 'amna@example.com');
     await click('Send link');
 
-    expect(await screen.findByRole('status')).toHaveTextContent('A link is coming.');
+    expect(await screen.findByText('A link is coming.')).toHaveAttribute('role', 'status');
   });
 });
 
@@ -170,7 +170,7 @@ describe('profile', () => {
     await type('Name', 'Amna Khan');
     await click('Save changes');
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Your profile has been updated.');
+    expect(await screen.findByText('Your profile has been updated.')).toBeInTheDocument();
     expect(screen.getByText('Amna Khan')).toBeInTheDocument();
   });
 

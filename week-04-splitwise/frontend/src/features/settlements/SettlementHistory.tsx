@@ -33,6 +33,7 @@ function SettlementRow({ settlement, group }: { settlement: Settlement; group: G
           variant="danger"
           title="Void this repayment?"
           message={`${summary}. The debt becomes open again, and the repayment stays in the history. This cannot be undone.`}
+          success="Repayment voided."
           onConfirm={() =>
             change.mutateAsync({ path: `/settlements/${settlement.id}`, method: 'DELETE' })
           }

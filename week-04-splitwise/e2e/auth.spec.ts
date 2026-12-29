@@ -17,7 +17,7 @@ test('registers, confirms the email, stays logged in and recovers the password',
   await openLink(page.getByRole('link', { name: 'Forgot your password?' }), 'Reset your password');
   await page.getByLabel('Email').fill(account.email);
   await page.getByRole('button', { name: 'Send link' }).click();
-  await expect(page.getByRole('status')).toBeVisible();
+  await expect(page.getByText('a reset link is on its way')).toBeVisible();
 
   await page.goto(await linkFromEmail(account.email, 'Reset'));
   await page.getByLabel('New password', { exact: true }).fill('a completely new password');

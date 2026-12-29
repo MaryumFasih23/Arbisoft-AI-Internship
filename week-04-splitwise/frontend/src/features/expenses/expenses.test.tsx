@@ -60,7 +60,10 @@ describe('expense history', () => {
       'GET /groups/g1/expenses?category=Food': page(),
     });
 
-    await user.selectOptions(await screen.findByLabelText('Category'), 'Food');
+    const toggle = await screen.findByRole('button', { name: 'Filter' });
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.selectOptions(screen.getByLabelText('Category'), 'Food');
     expect(await screen.findByText('No expenses match these filters.')).toBeInTheDocument();
     expect(router.state.location.search).toBe('?category=Food');
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
@@ -98,6 +101,7 @@ describe('adding an expense', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add expense' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/groups/g1'));
+    expect(screen.getByRole('status', { name: 'Notice' })).toHaveTextContent('Expense added.');
     expect(created).toHaveBeenCalledWith(
       expect.objectContaining({
         description: 'Dinner',
