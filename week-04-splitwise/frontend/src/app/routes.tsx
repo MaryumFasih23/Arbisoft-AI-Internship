@@ -20,6 +20,7 @@ import { GroupSettingsPage } from '../features/groups/GroupSettingsPage';
 import { GroupsPage } from '../features/groups/GroupsPage';
 import { InvitationPage } from '../features/invitations/InvitationPage';
 import { ProfilePage } from '../features/profile/ProfilePage';
+import { ReportsPage } from '../features/reports/ReportsPage';
 import { AddSettlementPage } from '../features/settlements/AddSettlementPage';
 import { AppLayout } from './AppLayout';
 import { ErrorPage } from './ErrorPage';
@@ -63,6 +64,7 @@ export const routes: RouteObject[] = [
                       { index: true, element: <ExpensesPage /> },
                       { path: 'balances', element: <BalancesPage /> },
                       { path: 'activity', element: <ActivityPage /> },
+                      { path: 'reports', element: <ReportsPage /> },
                     ],
                   },
                   { path: 'settle', element: <AddSettlementPage /> },
