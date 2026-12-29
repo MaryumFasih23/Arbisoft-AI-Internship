@@ -1,11 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { linkFromEmail, newAccount, openAs, openLink } from './helpers';
+import { addExpense, openLink, row, shareGroup, signIn } from './helpers';
 
-const row = (page: Page, list: string, text: string) =>
-  page.getByRole('list', { name: list }).getByRole('listitem').filter({ hasText: text });
-
-async function startExpense(page: Page, description: string, amount: string) {
+async function fillExpense(page: Page, description: string, amount: string) {
   await openLink(page.getByRole('link', { name: 'Add expense' }), 'Add expense');
   await page.getByLabel('Description').fill(description);
   await page.getByLabel('Amount (PKR)').fill(amount);
@@ -17,113 +14,173 @@ async function submitExpense(page: Page) {
   await expect(page.getByRole('heading', { name: 'Expenses', exact: true })).toBeVisible();
 }
 
-test('two members share expenses, repay them in two steps and see the history', async ({
+test('splits expenses in all three ways and suggests repayments', async ({ browser }) => {
+  const [amna, sara, ali] = await Promise.all(
+    ['Amna', 'Sara', 'Ali'].map((name) => signIn(browser, name)),
+  );
+  await shareGroup('Road trip', [amna!, sara!, ali!]);
+  const { page } = amna!;
+
+  await fillExpense(page, 'Dinner', '90');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Sara' })).toContainText('30.00');
+  await submitExpense(page);
+
+  await fillExpense(page, 'Fuel', '60');
+  await page.getByLabel('Exact amounts').check();
+  await page.getByLabel('Amna (you), amount').fill('20');
+  await page.getByRole('button', { name: 'Add expense' }).click();
+  await expect(page.getByRole('alert')).toContainText('40.00 left to assign');
+  await page.getByLabel('Sara, amount').fill('40');
+  await submitExpense(page);
+
+  await sara!.page.reload();
+  await fillExpense(sara!.page, 'Tickets', '80');
+  await sara!.page.getByLabel('Percentages').check();
+  await sara!.page.getByLabel('Amna, percentage').fill('75');
+  await sara!.page.getByLabel('Sara (you), percentage').fill('25');
+  await submitExpense(sara!.page);
+  await expect(row(sara!.page, 'expenses', 'Tickets')).toContainText(/80\.00.*20\.00/);
+
+  // Amna: 150 paid, 110 used. Sara: 80 paid, 90 used. Ali: nothing paid, 30 used.
+  await page.reload();
+  await expect(page.getByText(/You are owed PKR.40\.00/)).toBeVisible();
+  await openLink(page.getByRole('link', { name: 'Balances' }), 'Suggested repayments');
+  await expect(row(page, 'balances', 'Sara')).toContainText(/Owes PKR.10\.00/);
+  await expect(row(page, 'balances', 'Ali')).toContainText(/Owes PKR.30\.00/);
+  await expect(row(page, 'suggested repayments', 'Sara pays Amna')).toContainText('10.00');
+  await expect(row(page, 'suggested repayments', 'Ali pays Amna')).toContainText('30.00');
+
+  await page.goto('/');
+  await expect(row(page, 'your balances', 'PKR')).toContainText(/You are owed PKR.40\.00/);
+  await expect(row(page, 'groups', 'Road trip')).toContainText(/You are owed PKR.40\.00/);
+});
+
+test('edits and voids an expense, keeps its history and refuses outdated edits', async ({
   browser,
 }) => {
-  const sara = newAccount('Sara');
-  const owner = await openAs(browser, newAccount('Amna'));
-  const member = await openAs(browser, sara);
+  const [amna, sara] = await Promise.all([signIn(browser, 'Amna'), signIn(browser, 'Sara')]);
+  const group = await shareGroup('Flat', [amna, sara]);
+  const { id } = await addExpense(sara, group, 'Rent', '8000', ['Sara', 'Amna']);
+  const expensePath = `${group.path}/expenses/${id}`;
 
-  await openLink(owner.getByRole('link', { name: 'New group' }), 'New group');
-  await owner.getByLabel('Group name').fill('Road trip');
-  await owner.getByRole('button', { name: 'Create group' }).click();
-  await expect(owner.getByRole('heading', { name: 'Road trip' })).toBeVisible();
-  const groupUrl = owner.url();
-  await owner.goto(`${groupUrl}/settings`);
-  await owner.getByLabel('Email address').fill(sara.email);
-  await owner.getByRole('button', { name: 'Send invitation' }).click();
-  await member.goto(await linkFromEmail(sara.email, 'Invitation'));
-  await member.getByRole('button', { name: 'Join group' }).click();
-  await expect(member.getByRole('heading', { name: 'Road trip' })).toBeVisible();
+  // Two people open the same expense, and the second one to save is told about it.
+  await Promise.all([amna, sara].map(({ page }) => page.goto(`${expensePath}/edit`)));
+  await sara.page.getByLabel('Amount (PKR)').fill('90');
+  await sara.page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(sara.page.getByRole('list', { name: 'shares' })).toContainText('45.00');
+  await amna.page.getByLabel('Amount (PKR)').fill('10');
+  await amna.page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(amna.page.getByRole('alert')).toContainText('Someone else changed this expense');
 
-  await owner.goto(groupUrl);
-  await startExpense(owner, 'Dinner', '100.01');
-  await expect(owner.getByRole('listitem').filter({ hasText: 'Sara' })).toContainText(/50\.0[01]/);
-  await submitExpense(owner);
+  await amna.page.goto(expensePath);
+  await amna.page.getByRole('button', { name: 'Void this expense' }).click();
+  await amna.page.getByRole('dialog').getByRole('button', { name: 'Void' }).click();
+  await expect(amna.page.getByText('Voided on')).toBeVisible();
+  await expect(amna.page.getByRole('link', { name: 'Edit' })).toBeHidden();
 
-  await startExpense(owner, 'Fuel', '60');
-  await owner.getByLabel('Exact amounts').check();
-  await owner.getByLabel('Amna (you), amount').fill('20');
-  await owner.getByRole('button', { name: 'Add expense' }).click();
-  await expect(owner.getByRole('alert')).toContainText('40.00 left to assign');
-  await owner.getByLabel('Sara, amount').fill('40');
-  await submitExpense(owner);
+  await amna.page.goto(`${group.path}/activity`);
+  await expect(row(amna.page, 'activity', 'changed “Rent”')).toContainText(/80\.00.*90\.00/);
+  await expect(row(amna.page, 'activity', 'voided “Rent”')).toBeVisible();
+  await expect(amna.page.getByText('You are settled up')).toBeVisible();
+});
 
-  await member.reload();
-  await startExpense(member, 'Tickets', '80');
-  await member.getByLabel('Percentages').check();
-  await member.getByLabel('Amna, percentage').fill('75');
-  await member.getByLabel('Sara (you), percentage').fill('25');
-  await expect(member.getByRole('listitem').filter({ hasText: 'Sara' })).toContainText('20.00');
-  await submitExpense(member);
-  await expect(row(member, 'expenses', 'Tickets')).toContainText('80.00');
-
-  // Amna paid 160.01 and owes 130.01 or 130.00 of it, depending on who got the last cent.
-  await openLink(member.getByRole('link', { name: 'Balances' }), 'Suggested repayments');
-  await expect(row(member, 'balances', 'Sara')).toContainText(/Owes PKR.(30\.01|30\.00)/);
-  await expect(row(member, 'suggested repayments', 'Sara pays Amna')).toBeVisible();
-  await openLink(member.getByRole('link', { name: 'Expenses', exact: true }), 'Expenses');
-
-  // Members cannot change the expenses of others, but the owner can.
-  await openLink(row(member, 'expenses', 'Fuel').getByRole('link'), 'Fuel');
-  await expect(member.getByRole('link', { name: 'Edit' })).toBeHidden();
-
-  await owner.goto(groupUrl);
-  await openLink(row(owner, 'expenses', 'Tickets').getByRole('link'), 'Tickets');
-  await openLink(owner.getByRole('link', { name: 'Edit' }), 'Edit expense');
-  await owner.getByLabel('Amount (PKR)').fill('90');
-  await owner.getByRole('button', { name: 'Save changes' }).click();
-  await expect(owner.getByRole('list', { name: 'shares' })).toContainText('67.50');
-
-  await owner.getByRole('button', { name: 'Void this expense' }).click();
-  await owner.getByRole('dialog').getByRole('button', { name: 'Void' }).click();
-  await expect(owner.getByText('Voided on')).toBeVisible();
-
-  // Without the voided expense, Sara owes half of the dinner and 40.00 for the fuel.
-  await member.goto(`${groupUrl}/balances`);
-  await expect(member.getByText(/You owe PKR.90\.0[01]/)).toBeVisible();
-  await openLink(
-    member.getByRole('link', { name: 'Record: Sara pays Amna' }),
-    'Record a repayment',
+test('members cannot change the expenses of others', async ({ browser }) => {
+  const [amna, sara, eve] = await Promise.all(
+    ['Amna', 'Sara', 'Eve'].map((name) => signIn(browser, name)),
   );
-  await member.getByLabel('Amount (PKR)').fill('90.02');
-  await member.getByRole('button', { name: 'Record repayment' }).click();
-  await expect(member.getByText(/Enter at most PKR.90\.0[01]/)).toBeVisible();
-  await member.getByLabel('Amount (PKR)').fill('40');
-  await member.getByRole('button', { name: 'Record repayment' }).click();
-  await expect(member.getByText(/You owe PKR.50\.0[01]/)).toBeVisible();
+  const group = await shareGroup('Office', [amna!, sara!]);
+  const { id } = await addExpense(amna!, group, 'Coffee', '500', ['Amna', 'Sara']);
 
-  await openLink(
-    member.getByRole('link', { name: 'Record: Sara pays Amna' }),
-    'Record a repayment',
+  await sara!.page.goto(`${group.path}/expenses/${id}`);
+  await expect(sara!.page.getByRole('heading', { name: 'Coffee' })).toBeVisible();
+  await expect(sara!.page.getByRole('link', { name: 'Edit' })).toBeHidden();
+  expect((await sara!.api('DELETE', `/expenses/${id}?version=1`)).status()).toBe(403);
+
+  // People outside the group do not even learn that it exists.
+  for (const path of [group.path, `${group.path}/reports`, `/expenses/${id}`]) {
+    expect((await eve!.api('GET', path)).status()).toBe(404);
+  }
+});
+
+test('repays a debt in two steps, but never more than is owed', async ({ browser }) => {
+  const [amna, sara] = await Promise.all([signIn(browser, 'Amna'), signIn(browser, 'Sara')]);
+  const group = await shareGroup('Dinner club', [amna, sara]);
+  await addExpense(amna, group, 'Dinner', '18000', ['Amna', 'Sara']);
+  const { page } = sara;
+  const openRepayment = () =>
+    openLink(page.getByRole('link', { name: 'Record: Sara pays Amna' }), 'Record a repayment');
+
+  await page.goto(`${group.path}/balances`);
+  await openRepayment();
+  await page.getByLabel('Amount (PKR)').fill('90.01');
+  await page.getByRole('button', { name: 'Record repayment' }).click();
+  await expect(page.getByText(/Enter at most PKR.90\.00/)).toBeVisible();
+  await page.getByLabel('Amount (PKR)').fill('40');
+  await page.getByRole('button', { name: 'Record repayment' }).click();
+  await expect(page.getByText(/You owe PKR.50\.00/)).toBeVisible();
+
+  await openRepayment();
+  await expect(page.getByLabel('Amount (PKR)')).toHaveValue('50.00');
+  await page.getByRole('button', { name: 'Record repayment' }).click();
+  await expect(page.getByText('You are settled up')).toBeVisible();
+  await expect(page.getByText('Everyone is settled up.')).toBeVisible();
+  await expect(row(page, 'repayments', 'Sara paid Amna')).toHaveCount(2);
+
+  await amna.page.goto(`${group.path}/activity`);
+  await expect(row(amna.page, 'activity', 'recorded a repayment of')).toHaveCount(2);
+});
+
+test('simultaneous and repeated requests never pay a debt twice', async ({ browser }) => {
+  const [amna, sara] = await Promise.all([signIn(browser, 'Amna'), signIn(browser, 'Sara')]);
+  const group = await shareGroup('Race', [amna, sara]);
+  await addExpense(amna, group, 'Dinner', '2000', ['Amna', 'Sara']);
+
+  const repayment = {
+    fromId: group.idOf('Sara'),
+    toId: group.idOf('Amna'),
+    amountMinor: '1000',
+    paidAt: '2026-01-20',
+  };
+  const responses = await Promise.all(
+    [amna, sara, amna, sara].map(({ api }) => api('POST', `${group.path}/settlements`, repayment)),
   );
-  await expect(member.getByLabel('Amount (PKR)')).toHaveValue(/50\.0[01]/);
-  await member.getByRole('button', { name: 'Record repayment' }).click();
-  await expect(member.getByText('You are settled up')).toBeVisible();
-  await expect(member.getByText('Everyone is settled up.')).toBeVisible();
-  await expect(member.getByRole('list', { name: 'repayments' }).getByRole('listitem')).toHaveCount(
-    2,
-  );
+  expect(responses.map((response) => response.status()).sort()).toEqual([201, 409, 409, 409]);
 
-  await owner.goto('/');
-  await expect(owner.getByRole('list', { name: 'your balances' })).toContainText('settled up');
-  await owner.goto(`${groupUrl}/activity`);
-  await expect(row(owner, 'activity', 'recorded a repayment of')).toHaveCount(2);
-  await expect(row(owner, 'activity', 'voided “Tickets”')).toBeVisible();
-  await expect(row(owner, 'activity', 'changed “Tickets”')).toContainText(/80\.00.*90\.00/);
-  await owner.goto(groupUrl);
-  await expect(row(owner, 'expenses', 'Tickets')).toContainText('Voided');
+  // A double click sends the form once.
+  await fillExpense(sara.page, 'Snacks', '10');
+  await sara.page.getByRole('button', { name: 'Add expense' }).dblclick();
+  await expect(row(sara.page, 'expenses', 'Snacks')).toHaveCount(1);
+  await sara.page.reload();
+  await expect(row(sara.page, 'expenses', 'Snacks')).toHaveCount(1);
+});
 
-  // The voided expense and the repayments are not part of the spending.
-  await openLink(owner.getByRole('link', { name: 'Reports' }), 'Spending report');
-  await expect(row(owner, 'spending by category', 'Food')).toContainText(/160\.01.*100%/);
-  await expect(row(owner, 'spending by member', 'Amna')).toContainText('Settled up');
-  const downloading = owner.waitForEvent('download');
-  await owner.getByRole('button', { name: 'Export CSV' }).click();
+test('reports spending for a period and exports it', async ({ browser }) => {
+  const [amna, sara] = await Promise.all([signIn(browser, 'Amna'), signIn(browser, 'Sara')]);
+  const group = await shareGroup('Studio', [amna, sara]);
+  await addExpense(amna, group, 'Lunch', '3000', ['Amna', 'Sara']);
+  await addExpense(sara, group, '=1+1', '7000', ['Sara', 'Amna'], {
+    category: 'Travel',
+    expenseDate: '2026-02-10',
+  });
+  const voided = await addExpense(amna, group, 'Mistake', '9900', ['Amna']);
+  await amna.api('DELETE', `/expenses/${voided.id}?version=1`);
+  const { page } = amna;
+
+  await openLink(page.getByRole('link', { name: 'Reports' }), 'Spending report');
+  await expect(page.getByText(/^PKR.100\.00$/).first()).toBeVisible();
+  await expect(row(page, 'spending by category', 'Travel')).toContainText(/70\.00.*70%/);
+  await expect(row(page, 'spending by member', 'Sara')).toContainText(/70\.00.*50\.00/);
+
+  await page.goto(`${group.path}/reports?from=2026-02-01&to=2026-02-28`);
+  await expect(row(page, 'spending by category', 'Food')).toHaveCount(0);
+  await expect(row(page, 'spending by category', 'Travel')).toContainText('100%');
+
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export CSV' }).click();
   const file = await downloading;
-  expect(file.suggestedFilename()).toMatch(/^Road trip expenses .*\.csv$/);
+  expect(file.suggestedFilename()).toMatch(/^Studio expenses .*\.csv$/);
   const lines = (await readFile(await file.path(), 'utf8')).trim().split('\r\n');
-  expect(lines).toHaveLength(3);
-  expect(lines.join()).toContain('"Dinner","Food","Amna","100.01","PKR","Equal"');
-  expect(lines.join()).not.toContain('Tickets');
+  expect(lines).toHaveLength(2);
+  // The apostrophe keeps spreadsheets from running the text as a formula.
+  expect(lines[1]).toContain(`"2026-02-10","'=1+1","Travel","Sara","70.00","PKR","Equal"`);
 });

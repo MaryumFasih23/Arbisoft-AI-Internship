@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { linkFromEmail, newAccount, openAs, openLink } from './helpers';
+import {
+  addExpense,
+  linkFromEmail,
+  newAccount,
+  openAs,
+  openLink,
+  row,
+  shareGroup,
+  signIn,
+} from './helpers';
 
 test('a group owner invites a second user, who joins with limited permissions', async ({
   browser,
@@ -58,4 +67,43 @@ test('a group owner invites a second user, who joins with limited permissions', 
   await member.getByRole('button', { name: 'Archive group' }).click();
   await member.getByRole('dialog').getByRole('button', { name: 'Archive group' }).click();
   await expect(member.getByText('This group is archived')).toBeVisible();
+});
+
+test('open debts block leaving and archiving, and an archived group is read-only', async ({
+  browser,
+}) => {
+  const [amna, sara] = await Promise.all([signIn(browser, 'Amna'), signIn(browser, 'Sara')]);
+  const group = await shareGroup('Holiday', [amna, sara]);
+  const { id } = await addExpense(amna, group, 'Hotel', '10000', ['Amna', 'Sara']);
+
+  await sara.page.goto(`${group.path}/settings`);
+  await sara.page.getByRole('button', { name: 'Leave group' }).click();
+  const leaving = sara.page.getByRole('dialog');
+  await leaving.getByRole('button', { name: 'Leave group' }).click();
+  await expect(leaving.getByRole('alert')).toContainText('must be zero');
+
+  await amna.page.goto(`${group.path}/settings`);
+  await amna.page.getByRole('button', { name: 'Archive group' }).click();
+  const archiving = amna.page.getByRole('dialog');
+  await archiving.getByRole('button', { name: 'Archive group' }).click();
+  await expect(archiving.getByRole('alert')).toContainText('All balances must be zero');
+
+  expect((await amna.api('DELETE', `/expenses/${id}?version=1`)).ok()).toBe(true);
+  await archiving.getByRole('button', { name: 'Archive group' }).click();
+  await expect(amna.page.getByText('This group is archived')).toBeVisible();
+
+  await sara.page.goto(group.path);
+  await expect(sara.page.getByText('Archived, read-only')).toBeVisible();
+  await expect(row(sara.page, 'expenses', 'Hotel')).toContainText('Voided');
+  await expect(sara.page.getByRole('link', { name: 'Add expense' })).toBeHidden();
+  const refused = await sara.api('POST', `${group.path}/expenses`, {
+    description: 'Late',
+    amountMinor: '100',
+    category: 'Food',
+    expenseDate: '2026-01-15',
+    payerId: group.idOf('Sara'),
+    splitType: 'EQUAL',
+    participants: [{ memberId: group.idOf('Sara') }],
+  });
+  expect(refused.status()).toBe(409);
 });
