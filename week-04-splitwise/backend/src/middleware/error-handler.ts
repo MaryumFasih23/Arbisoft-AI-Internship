@@ -33,6 +33,10 @@ function fromBodyParserError(error: Error) {
 function fromPrismaError(error: Prisma.PrismaClientKnownRequestError) {
   if (error.code === 'P2002') return conflict('ALREADY_EXISTS', 'This record already exists.');
   if (error.code === 'P2025') return notFound();
+  // The transaction waited too long for a connection or a lock, and nothing was saved.
+  if (error.code === 'P2028') {
+    return new AppError(503, 'BUSY', 'The server is busy. Please try again in a moment.');
+  }
   return undefined;
 }
 
