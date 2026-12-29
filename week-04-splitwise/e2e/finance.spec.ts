@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { linkFromEmail, newAccount, openAs, openLink } from './helpers';
 
@@ -112,4 +113,17 @@ test('two members share expenses, repay them in two steps and see the history', 
   await expect(row(owner, 'activity', 'changed “Tickets”')).toContainText(/80\.00.*90\.00/);
   await owner.goto(groupUrl);
   await expect(row(owner, 'expenses', 'Tickets')).toContainText('Voided');
+
+  // The voided expense and the repayments are not part of the spending.
+  await openLink(owner.getByRole('link', { name: 'Reports' }), 'Spending report');
+  await expect(row(owner, 'spending by category', 'Food')).toContainText(/160\.01.*100%/);
+  await expect(row(owner, 'spending by member', 'Amna')).toContainText('Settled up');
+  const downloading = owner.waitForEvent('download');
+  await owner.getByRole('button', { name: 'Export CSV' }).click();
+  const file = await downloading;
+  expect(file.suggestedFilename()).toMatch(/^Road trip expenses .*\.csv$/);
+  const lines = (await readFile(await file.path(), 'utf8')).trim().split('\r\n');
+  expect(lines).toHaveLength(3);
+  expect(lines.join()).toContain('"Dinner","Food","Amna","100.01","PKR","Equal"');
+  expect(lines.join()).not.toContain('Tickets');
 });
