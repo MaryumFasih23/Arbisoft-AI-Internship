@@ -6,6 +6,7 @@ import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
 import { apiLimiter, inviteLimiter } from './middleware/rate-limit';
 import { requestLogger } from './middleware/request-logger';
+import { serveFrontend } from './middleware/serve-frontend';
 import { activityRouter } from './modules/activity/activity.routes';
 import { createAuthRouter } from './modules/auth/auth.routes';
 import { balancesRouter } from './modules/balances/balances.routes';
@@ -21,7 +22,14 @@ export function createApp() {
   app.set('trust proxy', env.TRUST_PROXY);
 
   app.use(requestLogger);
-  app.use(helmet());
+  app.use(
+    helmet({
+      // Browsers must not switch to HTTPS where it is not available.
+      contentSecurityPolicy: env.COOKIE_SECURE || {
+        directives: { upgradeInsecureRequests: null },
+      },
+    }),
+  );
   app.use(cors({ origin: env.APP_URL, credentials: true }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
@@ -40,6 +48,7 @@ export function createApp() {
   app.use('/api/balances', balancesRouter);
   app.use('/api/activity', activityRouter);
 
+  if (env.STATIC_DIR) app.use(serveFrontend(env.STATIC_DIR));
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;

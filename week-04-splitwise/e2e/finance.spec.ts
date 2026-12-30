@@ -187,7 +187,8 @@ test('reports spending for a period and exports it', async ({ browser }) => {
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export CSV' }).click();
   const file = await downloading;
-  expect(file.suggestedFilename()).toMatch(/^Studio expenses .*\.csv$/);
+  // Safari on Linux replaces the spaces.
+  expect(file.suggestedFilename()).toMatch(/^Studio[ _]expenses[ _]\d{4}-\d\d-\d\d\.csv$/);
   const lines = (await readFile(await file.path(), 'utf8')).trim().split('\r\n');
   expect(lines).toHaveLength(2);
   // The apostrophe keeps spreadsheets from running the text as a formula.
