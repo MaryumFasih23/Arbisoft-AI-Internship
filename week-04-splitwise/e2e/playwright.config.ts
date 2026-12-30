@@ -4,7 +4,6 @@ import { defineConfig, devices } from '@playwright/test';
 import { APP_URL, MAIL_URL } from './urls';
 
 const backend = path.join(__dirname, '../backend');
-const frontend = path.join(__dirname, '../frontend');
 const envFile = path.join(backend, '.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
@@ -26,10 +25,11 @@ export default defineConfig({
     {
       command: 'npx prisma migrate deploy && node dist/server.js',
       cwd: backend,
-      url: 'http://localhost:4100/api/health',
+      url: `${APP_URL}/api/health`,
       env: {
         NODE_ENV: 'production',
-        PORT: '4100',
+        PORT: new URL(APP_URL).port,
+        STATIC_DIR: path.join(__dirname, '../frontend/dist'),
         LOG_LEVEL: 'warn',
         APP_URL,
         DATABASE_URL: databaseUrl,
@@ -45,12 +45,6 @@ export default defineConfig({
       cwd: backend,
       url: `${MAIL_URL}/messages`,
       env: { MAIL_SMTP_PORT: '1125', MAIL_HTTP_PORT: '8125' },
-    },
-    {
-      command: 'npm run preview -- --port 5174',
-      cwd: frontend,
-      url: APP_URL,
-      env: { API_URL: 'http://localhost:4100' },
     },
   ],
 });

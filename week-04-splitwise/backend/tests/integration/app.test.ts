@@ -1,8 +1,12 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import express from 'express';
 import request from 'supertest';
 import { createApp } from '../../src/app';
 import { Prisma } from '../../src/generated/prisma/client';
-import { errorHandler } from '../../src/middleware/error-handler';
+import { errorHandler, notFoundHandler } from '../../src/middleware/error-handler';
+import { serveFrontend } from '../../src/middleware/serve-frontend';
 
 const app = createApp();
 
@@ -50,6 +54,25 @@ describe('application', () => {
 
     expect(response.status).toBe(503);
     expect(response.body).toMatchObject({ error: { code: 'BUSY' } });
+  });
+
+  it('serves the frontend next to the API', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'frontend-'));
+    await mkdir(path.join(directory, 'assets'));
+    await writeFile(path.join(directory, 'index.html'), '<title>App</title>');
+    await writeFile(path.join(directory, 'assets/app-1.js'), 'run()');
+    const site = express().use(serveFrontend(directory), notFoundHandler, errorHandler);
+    const get = (address: string) => request(site).get(address);
+
+    const page = await get('/groups/some-id');
+    expect(page.text).toBe('<title>App</title>');
+    expect(page.headers['cache-control']).toBe('no-cache');
+    expect((await get('/assets/app-1.js')).headers['cache-control']).toContain('immutable');
+    // A page instead of a missing script would be cached under the name of the script.
+    expect((await get('/assets/old.js')).status).toBe(404);
+    expect((await get('/api/unknown')).status).toBe(404);
+    expect((await get('/../package.json')).text).toBe('<title>App</title>');
+    await rm(directory, { recursive: true });
   });
 
   it('rejects malformed JSON', async () => {
