@@ -37,13 +37,13 @@ describe('application', () => {
     });
   });
 
-  it('asks to try again when a transaction has waited too long', async () => {
+  it.each([
+    new Prisma.PrismaClientKnownRequestError('Expired', { code: 'P2028', clientVersion: '' }),
+    new Error('timeout exceeded when trying to connect'),
+  ])('asks to try again when the database is busy: %s', async (error) => {
     const busy = express();
     busy.get('/', () => {
-      throw new Prisma.PrismaClientKnownRequestError('Expired', {
-        code: 'P2028',
-        clientVersion: '',
-      });
+      throw error;
     });
     busy.use(errorHandler);
     const response = await request(busy).get('/');

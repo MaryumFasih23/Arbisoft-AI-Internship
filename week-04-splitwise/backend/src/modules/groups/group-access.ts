@@ -23,7 +23,9 @@ export function requireOpen(group: Group) {
 }
 
 // Changes to the same group wait for each other, so every rule is checked against current data.
+// Without a limit, requests waiting for a busy group could hold every database connection.
 export async function lockGroup(tx: Database, groupId: string) {
+  await tx.$executeRaw`SET LOCAL lock_timeout = '4s'`;
   await tx.$queryRaw`SELECT id FROM groups WHERE id = ${groupId}::uuid FOR UPDATE`;
 }
 
