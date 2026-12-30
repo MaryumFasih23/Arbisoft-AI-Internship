@@ -119,6 +119,27 @@ The same expenses can be exported as a CSV file. The API reads and sends them in
 - `GET /api/groups/:id/reports?from=&to=`
 - `GET /api/groups/:id/export.csv?from=&to=`
 
+## Performance
+
+`npm run load-test -w backend` starts the production build, adds its own data and measures it with clients that never pause. These are the results of one run on a laptop (Intel i7-10510U, Node 22, PostgreSQL 18, 10 connections), where the clients, the API and the database shared the same processor:
+
+| Request                                    | Clients | Requests per second | Median   | 95th percentile |
+| ------------------------------------------ | ------- | ------------------- | -------- | --------------- |
+| Expense list                               | 50      | 113                 | 394 ms   | 828 ms          |
+| Balances of all own groups                 | 50      | 235                 | 208 ms   | 245 ms          |
+| Recent activity                            | 50      | 181                 | 258 ms   | 393 ms          |
+| Balances, group with 2,000 expenses        | 10      | 111                 | 84 ms    | 136 ms          |
+| Report, group with 2,000 expenses          | 10      | 63                  | 149 ms   | 247 ms          |
+| Add expenses in different groups           | 50      | 52                  | 836 ms   | 1,237 ms        |
+| Add expenses, all in one group             | 10      | 29                  | 278 ms   | 571 ms          |
+| Add expenses, all in one group, overloaded | 100     | 39                  | 2,434 ms | 2,644 ms        |
+
+In the last row 160 expenses were saved and 124 requests were refused with 503. All 689 confirmed expenses were saved exactly once, and their shares added up. An earlier run on the same laptop was up to 80% faster, so the numbers describe one computer at one moment and not the capacity of a real installation.
+
+- Changes to one group run one after the other, which limits a very busy group to a few dozen changes per second here. A change that waits 2 seconds for a connection or 4 seconds for its group is refused with 503 and saves nothing. Other groups are not locked, but they share the same connections.
+- The API keeps no sessions in memory, so several instances can run side by side, except for the rate limits described above.
+- `EXPLAIN ANALYZE` on 100,000 expenses and 190,000 shares confirmed that lists and balances use the existing indexes. Additional covering indexes were tried and not kept, because they made no clear difference.
+
 ## Database
 
 The ten tables follow the ERD in the scope document. The main rules are enforced by PostgreSQL as well as the API:
@@ -146,4 +167,4 @@ Every failed request returns the same shape. `fields` is present only for valida
 
 ## Checks
 
-`npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build` cover both workspaces. `npm run test:e2e` runs the production builds in Chromium. GitHub Actions runs them for every pull request.
+`npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build` cover both workspaces. `npm run test:e2e` runs the production builds in Chromium, at desktop and phone size. GitHub Actions runs them for every pull request. `npm run test:browsers` repeats the end-to-end tests in Firefox, Safari (WebKit) and Edge.

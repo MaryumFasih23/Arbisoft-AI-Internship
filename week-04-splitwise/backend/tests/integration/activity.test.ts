@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../src/app';
 import { actAs, captureEmails, tokenFrom, type Client } from '../client';
-import { createUser } from '../factories';
+import { addMember, createUser } from '../factories';
 import { addExpense, expenseOf } from '../finance';
 import { createTeam, type Team } from '../team';
 
@@ -141,6 +141,30 @@ describe('activity history', () => {
       { name: 'One' },
     ]);
     expect(second.nextCursor).toBeNull();
+  });
+
+  it('combines the groups of a person in one list with pages', async () => {
+    const other = await createTeam(app);
+    await addMember(other.groupId, team.member.id);
+    for (const name of ['One', 'Two']) {
+      await team.asOwner('patch', team.path, { name });
+      await other.asOwner('patch', other.path, { name: `Other ${name}` });
+    }
+    const names: unknown[] = [];
+    let cursor: string | null = null;
+    do {
+      const query: string = `?limit=3${cursor ? `&cursor=${cursor}` : ''}`;
+      const page = await readActivity(team.asMember, '/activity', query);
+      names.push(...page.items.map(({ afterData }) => afterData));
+      cursor = page.nextCursor;
+    } while (cursor);
+
+    expect(names).toEqual([
+      { name: 'Other Two' },
+      { name: 'Two' },
+      { name: 'Other One' },
+      { name: 'One' },
+    ]);
   });
 
   it('shows each person only the activity of their own groups', async () => {

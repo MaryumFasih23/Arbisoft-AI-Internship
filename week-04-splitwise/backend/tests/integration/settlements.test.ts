@@ -164,6 +164,26 @@ describe('simultaneous requests', () => {
   });
 });
 
+describe('a group that is locked for long', () => {
+  it('refuses changes without saving them, and can still be read', async () => {
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM groups WHERE id = ${team.groupId}::uuid FOR UPDATE`;
+        const waiting = repay('400');
+        expect(await nets()).toEqual(['1000', '-1000']);
+
+        const refused = await waiting;
+        expect(refused.status).toBe(503);
+        expect(codeOf(refused)).toBe('BUSY');
+      },
+      { timeout: 10_000 },
+    );
+
+    expect(await countSettlements()).toBe(0);
+    expect((await repay('400')).status).toBe(201);
+  }, 15_000);
+});
+
 describe('voiding and history', () => {
   it('restores the debt and keeps the record', async () => {
     const id = idOf(await repay('400'));

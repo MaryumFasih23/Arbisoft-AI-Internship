@@ -36,8 +36,21 @@ function fromPrismaError(error: Prisma.PrismaClientKnownRequestError) {
   return undefined;
 }
 
+// The request waited too long for a connection or a lock, so nothing was saved.
+function isTimeout(error: unknown) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    // 55P03 is the PostgreSQL code for a lock that was not available in time.
+    return error.code === 'P2028' || (error.code === 'P2010' && error.message.includes('55P03'));
+  }
+  return error instanceof Error && error.message === 'timeout exceeded when trying to connect';
+}
+
 function toAppError(error: unknown) {
   if (error instanceof AppError) return error;
+  if (isTimeout(error)) {
+    logger.warn({ err: error }, 'Waited too long for the database');
+    return new AppError(503, 'BUSY', 'The server is busy. Please try again in a moment.');
+  }
   if (error instanceof ZodError) return fromZodError(error);
   if (error instanceof Prisma.PrismaClientKnownRequestError) return fromPrismaError(error);
   if (error instanceof Error) return fromBodyParserError(error);
