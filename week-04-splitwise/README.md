@@ -1,6 +1,17 @@
 # Shared Expense Management Platform
 
-A web application for recording shared costs in a group and seeing who owes whom. It is the Week 4 project of the Arbisoft AI Internship and is inspired by Splitwise. The full scope is in the [project scope document](Splitwise_Project_Scope%20document.pdf).
+A web application for recording shared costs in a group and seeing who owes whom. It is the Week 4 project of the Arbisoft AI Internship and is inspired by Splitwise. The full scope is in the [project scope document](Splitwise_Project_Scope%20document.pdf), and every request is described in the [API documentation](docs/api.md).
+
+## Features
+
+- Accounts with email confirmation, password recovery and sessions that can be ended at any time
+- Groups with an owner, members, email invitations and a currency of their own
+- Expenses split equally, by exact amounts or by percentages, without losing a single cent
+- Balances per person, per group and in total, with suggestions for few repayments
+- Settlements in full or in part, protected against paying a debt twice
+- A history of every change, with the values before and after
+- Reports by period, category and member, with a CSV export
+- Screens for phones, tablets and computers
 
 ## Stack
 
@@ -16,25 +27,96 @@ A web application for recording shared costs in a group and seeing who owes whom
 backend/
   prisma           Schema, migrations and demo data
   src/config       Environment validation
-  src/lib          Logger and error types
-  src/middleware   Request logging and error handling
+  src/lib          Money, pagination, email, logger and error types
+  src/middleware   Login check, rate limits, request logging and error handling
   src/modules      One folder per feature: routes, controller, service, schemas
-  scripts          Local mail catcher
+  scripts          Local mail catcher and load test
   tests            Unit and integration tests
 frontend/
   src/app          Routes and page shell
   src/components   Shared interface components
   src/features     One folder per feature
   src/lib          API client and query configuration
+deploy/            Docker Compose setup for a server
+docs/              API documentation
 e2e/               Playwright tests of the whole application
 test-cases/        Calculation examples that the API and the frontend are both tested with
 ```
 
-The frontend calls the API under `/api` on its own origin. Vite proxies those requests during development, and a reverse proxy does the same in production.
+The frontend calls the API under `/api` on its own origin. Vite forwards those requests during development. In production the API serves the built frontend itself.
+
+```mermaid
+flowchart LR
+  Browser["Browser<br/>React"] -->|HTTPS| Proxy["Caddy<br/>certificates"]
+  Proxy --> API["Express<br/>API and built frontend"]
+  API -->|Prisma| DB[(PostgreSQL)]
+  API -->|SMTP| Mail["Mail server"]
+```
+
+Inside the API, a route checks access, a controller validates the request with Zod, and a service applies the rules in a database transaction.
+
+## Getting started
+
+You need [Node.js](https://nodejs.org) 22.12 or a later 22 version, and PostgreSQL. The project is tested with PostgreSQL 17 and 18.
+
+1. Install the packages in the `week-04-splitwise` folder:
+
+   ```sh
+   npm install
+   ```
+
+2. Create the databases. The last two are only for tests:
+
+   ```sh
+   createdb -U postgres shared_expenses
+   createdb -U postgres shared_expenses_test
+   createdb -U postgres shared_expenses_e2e
+   ```
+
+3. Copy `backend/.env.example` to `backend/.env`. Enter your PostgreSQL user and password in the three database addresses, and a random `JWT_SECRET`. The file contains the command that generates one.
+
+4. Create the tables, and optionally the demo data:
+
+   ```sh
+   npm run db:deploy -w backend
+   npm run db:seed -w backend
+   ```
+
+5. Start the frontend, the API and the local mail catcher together:
+
+   ```sh
+   npm run dev
+   ```
+
+The application is at http://localhost:5173 and the emails it sends are at http://localhost:8025. The demo accounts are `amna@example.com`, `bilal@example.com` and `sara@example.com`, with the password `demo-password-123`.
+
+To start the parts separately, use `npm run dev -w backend`, `npm run dev -w frontend` and `npm run mail -w backend`. After changing `schema.prisma`, `npm run db:migrate -w backend` creates a migration.
+
+Safari does not keep secure cookies on `http://localhost`. Set `COOKIE_SECURE=false` in `backend/.env` to use it during development.
 
 ## Configuration
 
-The backend validates its environment at startup and stops with a list of invalid variables. [backend/.env.example](backend/.env.example) describes each one.
+The backend reads these variables from its environment or from `backend/.env`. It checks them at startup and stops with a list of the invalid ones.
+
+| Variable             | Required | Default       | Purpose                                                                     |
+| -------------------- | -------- | ------------- | --------------------------------------------------------------------------- |
+| `APP_URL`            | Yes      |               | Address of the application in the browser, used for links and origin checks |
+| `DATABASE_URL`       | Yes      |               | PostgreSQL connection                                                       |
+| `JWT_SECRET`         | Yes      |               | Signs access tokens, at least 32 characters                                 |
+| `SMTP_URL`           | Yes      |               | Mail server, `smtp://` or `smtps://`                                        |
+| `MAIL_FROM`          | Yes      |               | Sender of the emails                                                        |
+| `NODE_ENV`           | No       | `development` | `production` on a server                                                    |
+| `PORT`               | No       | `4000`        | Port of the API                                                             |
+| `STATIC_DIR`         | No       |               | Folder of the built frontend, if the API should serve it                    |
+| `TRUST_PROXY`        | No       | `0`           | Number of reverse proxies in front of the API                               |
+| `COOKIE_SECURE`      | No       | `true`        | `false` only for plain HTTP during development                              |
+| `DATABASE_POOL_SIZE` | No       | `10`          | Connections per API instance                                                |
+| `RATE_LIMIT_FACTOR`  | No       | `1`           | Multiplies every rate limit                                                 |
+| `LOG_LEVEL`          | No       | `info`        | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`              |
+| `TEST_DATABASE_URL`  | Tests    |               | Emptied by every run of the backend tests                                   |
+| `E2E_DATABASE_URL`   | Tests    |               | Used by the end-to-end tests                                                |
+
+The frontend needs no configuration, because it calls the API on its own address.
 
 ## Authentication
 
@@ -116,9 +198,6 @@ A report shows the total spending of a group, the spending per category, and wha
 
 The same expenses can be exported as a CSV file. The API reads and sends them in batches, so an export of any size needs little memory. Text that a spreadsheet could run as a formula starts with an apostrophe.
 
-- `GET /api/groups/:id/reports?from=&to=`
-- `GET /api/groups/:id/export.csv?from=&to=`
-
 ## Performance
 
 `npm run load-test -w backend` starts the production build, adds its own data and measures it with clients that never pause. These are the results of one run on a laptop (Intel i7-10510U, Node 22, PostgreSQL 18, 10 connections), where the clients, the API and the database shared the same processor:
@@ -157,14 +236,50 @@ The database cannot check that the member of an expense split belongs to the gro
 
 Tests run against the separate database in `TEST_DATABASE_URL`. They refuse to start unless its name contains `test`.
 
-## Errors
+## Tests
 
-Every failed request returns the same shape. `fields` is present only for validation errors.
+| Command                        | Checks                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| `npm run lint`                 | ESLint, without any warnings                                                         |
+| `npm run format:check`         | Prettier                                                                             |
+| `npm run typecheck`            | TypeScript in every workspace                                                        |
+| `npm test`                     | Unit, integration and component tests. The API tests use a real PostgreSQL database. |
+| `npm run build`                | Production builds                                                                    |
+| `npm run test:e2e`             | The production builds in Chromium, at desktop and phone size                         |
+| `npm run test:browsers`        | The same in Firefox, Safari (WebKit) and Edge                                        |
+| `npm run load-test -w backend` | The measurements above, in the database of `DATABASE_URL`                            |
 
-```json
-{ "error": { "code": "VALIDATION_ERROR", "message": "…", "fields": { "name": "…" } } }
-```
+`npm run test:coverage -w backend` and `npm run test:coverage -w frontend` report the coverage. Playwright downloads its browsers with `npx playwright install`.
 
-## Checks
+GitHub Actions runs all of these for every pull request, except the last two. It also builds the Docker image, starts the setup below with HTTPS, and checks it with [deploy/check.sh](deploy/check.sh).
 
-`npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build` cover both workspaces. `npm run test:e2e` runs the production builds in Chromium, at desktop and phone size. GitHub Actions runs them for every pull request. `npm run test:browsers` repeats the end-to-end tests in Firefox, Safari (WebKit) and Edge.
+## Deployment
+
+[deploy/compose.yaml](deploy/compose.yaml) runs the whole application on one server: PostgreSQL, the application, and Caddy, which gets and renews the HTTPS certificate.
+
+1. Prepare a server with Docker, a domain whose DNS record points to it, open ports 80 and 443, and an account at an email provider that offers SMTP.
+2. Copy `deploy/.env.example` to `deploy/.env` and fill in every value.
+3. Start it, and repeat the command after `git pull` to update:
+
+   ```sh
+   docker compose -f deploy/compose.yaml up --build --detach --wait
+   ```
+
+- New migrations are applied before the application starts. If one fails, the application does not start.
+- Docker restarts the containers after a crash or a reboot. `GET /api/health` also checks the database.
+- Logs are JSON lines without passwords, tokens or cookies. Read them with `docker compose -f deploy/compose.yaml logs app`.
+- When it stops, the application finishes the requests and emails in progress first.
+- The database is not backed up automatically. This saves a copy:
+
+  ```sh
+  docker compose -f deploy/compose.yaml exec -T database pg_dump -U app shared_expenses > backup.sql
+  ```
+
+The `Dockerfile` also works on hosting services that run containers and provide HTTPS. Set the required variables, `TRUST_PROXY=1` and the health check path `/api/health`, and connect a PostgreSQL database. Apply migrations from one instance only if you start several at once.
+
+## Known limitations
+
+- Rate limits are counted per instance, as described under Authentication.
+- An email that cannot be delivered is logged but not sent again automatically. People can request a new link.
+- Currencies are never converted, so totals are shown separately for each one.
+- Settlements record payments that were made elsewhere. The application moves no money.
