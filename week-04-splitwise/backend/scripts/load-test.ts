@@ -144,7 +144,7 @@ async function main() {
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(PORT),
-      LOG_LEVEL: 'error',
+      LOG_LEVEL: 'fatal',
       RATE_LIMIT_FACTOR: '100000',
     },
     stdio: 'inherit',
