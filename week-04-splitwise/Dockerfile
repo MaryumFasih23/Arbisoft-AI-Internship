@@ -1,4 +1,8 @@
-FROM node:22-slim AS build
+# Both stages need OpenSSL, because Prisma downloads the migration engine that matches its version.
+FROM node:22-slim AS base
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+
+FROM base AS build
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY backend/package.json backend/prisma.config.ts backend/
@@ -8,9 +12,7 @@ RUN npm ci
 COPY . .
 RUN npm run build && npm prune --omit=dev --ignore-scripts
 
-FROM node:22-slim
-# Needed by the Prisma migration tool.
-RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+FROM base
 WORKDIR /app/backend
 COPY --from=build /app/node_modules /app/node_modules
 COPY --from=build /app/backend/package.json /app/backend/prisma.config.ts ./
