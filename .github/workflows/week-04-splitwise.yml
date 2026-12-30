@@ -118,3 +118,21 @@ jobs:
           name: playwright-report
           path: week-04-splitwise/playwright-report
           retention-days: 7
+
+  deployment:
+    name: Production deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DOMAIN: localhost
+      POSTGRES_PASSWORD: onlyForThisTest
+      JWT_SECRET: only-for-this-test-only-for-this-test
+      SMTP_URL: smtp://localhost:25
+      MAIL_FROM: Shared Expenses <no-reply@example.com>
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose -f deploy/compose.yaml up --build --detach --wait --wait-timeout 180
+      - name: Check HTTPS, the page, the API and the shutdown
+        run: bash deploy/check.sh
+      - if: failure()
+        run: docker compose -f deploy/compose.yaml logs
