@@ -14,15 +14,14 @@ async function submitExpense(page: Page) {
   await expect(page.getByRole('heading', { name: 'Expenses', exact: true })).toBeVisible();
 }
 
-test('splits expenses in all three ways and suggests repayments', async ({ browser }) => {
-  const [amna, sara, ali] = await Promise.all(
-    ['Amna', 'Sara', 'Ali'].map((name) => signIn(browser, name)),
-  );
-  await shareGroup('Road trip', [amna!, sara!, ali!]);
-  const { page } = amna!;
+test('splits expenses equally, by exact amounts and by percentages', async ({ browser }) => {
+  const [amna, sara] = await Promise.all([signIn(browser, 'Amna'), signIn(browser, 'Sara')]);
+  await shareGroup('Road trip', [amna, sara]);
+  const { page } = amna;
+  const share = (name: string) => page.getByRole('listitem').filter({ hasText: name });
 
-  await fillExpense(page, 'Dinner', '90');
-  await expect(page.getByRole('listitem').filter({ hasText: 'Sara' })).toContainText('30.00');
+  await fillExpense(page, 'Dinner', '100.01');
+  await expect(share('Amna')).toContainText(/50\.0[01]/);
   await submitExpense(page);
 
   await fillExpense(page, 'Fuel', '60');
@@ -32,19 +31,29 @@ test('splits expenses in all three ways and suggests repayments', async ({ brows
   await expect(page.getByRole('alert')).toContainText('40.00 left to assign');
   await page.getByLabel('Sara, amount').fill('40');
   await submitExpense(page);
+  await expect(row(page, 'expenses', 'Fuel')).toContainText(/60\.00.*20\.00/);
 
-  await sara!.page.reload();
-  await fillExpense(sara!.page, 'Tickets', '80');
-  await sara!.page.getByLabel('Percentages').check();
-  await sara!.page.getByLabel('Amna, percentage').fill('75');
-  await sara!.page.getByLabel('Sara (you), percentage').fill('25');
-  await submitExpense(sara!.page);
-  await expect(row(sara!.page, 'expenses', 'Tickets')).toContainText(/80\.00.*20\.00/);
+  await fillExpense(page, 'Tickets', '80');
+  await page.getByLabel('Percentages').check();
+  await page.getByLabel('Amna (you), percentage').fill('75');
+  await page.getByLabel('Sara, percentage').fill('25');
+  await expect(share('Sara')).toContainText('20.00');
+  await submitExpense(page);
+  await expect(row(page, 'expenses', 'Tickets')).toContainText(/80\.00.*60\.00/);
+});
 
-  // Amna: 150 paid, 110 used. Sara: 80 paid, 90 used. Ali: nothing paid, 30 used.
-  await page.reload();
+test('shows personal and group balances and suggests repayments', async ({ browser }) => {
+  const [amna, sara, ali] = await Promise.all(
+    ['Amna', 'Sara', 'Ali'].map((name) => signIn(browser, name)),
+  );
+  const group = await shareGroup('Trek', [amna!, sara!, ali!]);
+  // Amna: 90 paid, 50 used. Sara: 40 paid, 50 used. Ali: nothing paid, 30 used.
+  await addExpense(amna!, group, 'Tents', '9000', ['Amna', 'Sara', 'Ali']);
+  await addExpense(sara!, group, 'Food', '4000', ['Sara', 'Amna']);
+  const { page } = amna!;
+
+  await page.goto(`${group.path}/balances`);
   await expect(page.getByText(/You are owed PKR.40\.00/)).toBeVisible();
-  await openLink(page.getByRole('link', { name: 'Balances' }), 'Suggested repayments');
   await expect(row(page, 'balances', 'Sara')).toContainText(/Owes PKR.10\.00/);
   await expect(row(page, 'balances', 'Ali')).toContainText(/Owes PKR.30\.00/);
   await expect(row(page, 'suggested repayments', 'Sara pays Amna')).toContainText('10.00');
@@ -52,7 +61,7 @@ test('splits expenses in all three ways and suggests repayments', async ({ brows
 
   await page.goto('/');
   await expect(row(page, 'your balances', 'PKR')).toContainText(/You are owed PKR.40\.00/);
-  await expect(row(page, 'groups', 'Road trip')).toContainText(/You are owed PKR.40\.00/);
+  await expect(row(page, 'groups', 'Trek')).toContainText(/You are owed PKR.40\.00/);
 });
 
 test('edits and voids an expense, keeps its history and refuses outdated edits', async ({
