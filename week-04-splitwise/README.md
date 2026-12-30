@@ -251,7 +251,7 @@ Tests run against the separate database in `TEST_DATABASE_URL`. They refuse to s
 
 `npm run test:coverage -w backend` and `npm run test:coverage -w frontend` report the coverage. Playwright downloads its browsers with `npx playwright install`.
 
-GitHub Actions runs all of these for every pull request, except the last two. It also builds the Docker image, starts the setup below with HTTPS, and checks it with [deploy/check.sh](deploy/check.sh).
+GitHub Actions runs all of these for every pull request, except the load test. It also builds the Docker image, starts the setup below with HTTPS, and checks it with [deploy/check.sh](deploy/check.sh).
 
 ## Deployment
 

@@ -119,6 +119,49 @@ jobs:
           path: week-04-splitwise/playwright-report
           retention-days: 7
 
+  browsers:
+    name: End-to-end tests in ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: firefox, install: firefox }
+          - { browser: safari, install: webkit }
+          - { browser: edge, install: msedge }
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: splitwise_e2e
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/splitwise_e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: week-04-splitwise/.nvmrc
+          cache: npm
+          cache-dependency-path: week-04-splitwise/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.install }}
+      - run: npm run test:browsers -- --project ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: week-04-splitwise/playwright-report
+          retention-days: 7
+
   deployment:
     name: Production deployment
     runs-on: ubuntu-latest
