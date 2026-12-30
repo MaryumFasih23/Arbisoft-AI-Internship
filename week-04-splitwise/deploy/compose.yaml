@@ -1,0 +1,44 @@
+# The whole application on one server. See "Deployment" in the README.
+name: shared-expenses
+
+services:
+  database:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_DB: shared_expenses
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a database password}
+    volumes: ['database:/var/lib/postgresql/data']
+    healthcheck:
+      test: pg_isready -U app -d shared_expenses
+      interval: 5s
+      retries: 10
+
+  app:
+    build: ..
+    restart: unless-stopped
+    init: true
+    depends_on:
+      database: { condition: service_healthy }
+    environment:
+      APP_URL: https://${DOMAIN:?Set the domain of the application}
+      TRUST_PROXY: 1
+      DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD}@database:5432/shared_expenses
+      JWT_SECRET: ${JWT_SECRET:?Set a random secret}
+      SMTP_URL: ${SMTP_URL:?Set the address of the mail server}
+      MAIL_FROM: ${MAIL_FROM:?Set the sender of emails}
+
+  # Gets and renews the HTTPS certificate of the domain.
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      app: { condition: service_healthy }
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:4000
+    ports: ['80:80', '443:443']
+    volumes: ['certificates:/data']
+
+volumes:
+  database:
+  certificates:

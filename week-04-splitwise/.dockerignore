@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+backend/src/generated
+backend/tests
+e2e
+deploy
+docs
+diagrams
+*.md
+*.docx
+*.pdf
+test-results
